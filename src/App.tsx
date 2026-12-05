@@ -115,11 +115,20 @@ export function App() {
 
   return (
     <div className="min-h-dvh bg-[#F8FAFC] text-[#0F172A] transition-colors duration-200 dark:bg-[#090D16] dark:text-[#F8FAFC]">
-      <Header theme={theme} onThemeChange={setTheme} />
+      <Header
+        theme={theme}
+        onThemeChange={setTheme}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+      />
 
-      <main className="mx-auto max-w-md px-4 pt-4 pb-36">
+      <main className="mx-auto max-w-6xl px-4 pt-4 pb-36 sm:px-6 md:pt-6 md:pb-12 lg:px-8">
         {activeTab === 'log' && (
-          <LogTab onAddTransaction={handleAddTransaction} />
+          <LogTab
+            transactions={transactions}
+            onAddTransaction={handleAddTransaction}
+            onNavigate={setActiveTab}
+          />
         )}
 
         {activeTab === 'overview' && (

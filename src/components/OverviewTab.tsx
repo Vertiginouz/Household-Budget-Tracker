@@ -1,4 +1,5 @@
 import { ArrowDownLeft, ArrowUpRight, Users } from 'lucide-react'
+import { EXPENSE_CATEGORIES } from '../data/categories'
 import type { Transaction } from '../types'
 import { formatCurrency, getMonthKey } from '../utils/format'
 import { MonthSelector } from './MonthSelector'
@@ -65,270 +66,336 @@ export function OverviewTab({
     totalSpending > 0 ? Math.round((meSpending / totalSpending) * 100) : 50
   const wifeSpendPct = totalSpending > 0 ? 100 - meSpendPct : 50
 
-  return (
-    <div className="animate-tab-enter space-y-4">
-      <MonthSelector monthKey={selectedMonth} onChange={onMonthChange} />
+  // Top 3 spending categories preview for wider screens
+  const topCategories = EXPENSE_CATEGORIES.map((meta) => {
+    const spent = monthTx
+      .filter((t) => t.type === 'expense' && t.category === meta.id)
+      .reduce((sum, t) => sum + t.amount, 0)
+    return { meta, spent, pct: totalSpending > 0 ? (spent / totalSpending) * 100 : 0 }
+  })
+    .filter((c) => c.spent > 0)
+    .sort((a, b) => b.spent - a.spent)
+    .slice(0, 3)
 
-      {/* Income vs. Spending Hero Card */}
-      <section className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Net Remaining
-            </p>
-            <p
-              className={`mt-1 text-3xl font-bold tracking-tight tabular-nums ${
-                isPositive ? 'text-emerald-500' : 'text-rose-500'
-              }`}
-            >
-              {isPositive ? '+' : '-'}
-              {formatCurrency(Math.abs(netRemaining))}
-            </p>
+  return (
+    <div className="animate-tab-enter space-y-4 md:space-y-5">
+      <div className="md:max-w-sm">
+        <MonthSelector monthKey={selectedMonth} onChange={onMonthChange} />
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12 md:gap-5">
+        {/* Income vs. Spending Hero Card */}
+        <section className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors md:col-span-7 dark:border-slate-700/80 dark:bg-[#1E293B]">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Net Remaining
+              </p>
+              <p
+                className={`mt-1 text-3xl font-bold tracking-tight tabular-nums ${
+                  isPositive ? 'text-emerald-500' : 'text-rose-500'
+                }`}
+              >
+                {isPositive ? '+' : '-'}
+                {formatCurrency(Math.abs(netRemaining))}
+              </p>
+            </div>
+            {totalIncome > 0 && (
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
+                  isPositive
+                    ? 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                    : 'bg-rose-500/12 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
+                }`}
+              >
+                {isPositive
+                  ? `${savingsRate}% saved`
+                  : `${Math.abs(savingsRate)}% over`}
+              </span>
+            )}
           </div>
-          {totalIncome > 0 && (
-            <span
-              className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
-                isPositive
-                  ? 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                  : 'bg-rose-500/12 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
-              }`}
-            >
-              {isPositive
-                ? `${savingsRate}% saved`
-                : `${Math.abs(savingsRate)}% over`}
-            </span>
+
+          {/* Income & Spending Totals */}
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
+                  <ArrowDownLeft className="h-3.5 w-3.5" strokeWidth={2.4} />
+                </span>
+                <span>Total Income</span>
+              </div>
+              <p className="mt-2 text-lg font-bold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
+                {formatCurrency(totalIncome)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span
+                  className={`flex h-5 w-5 items-center justify-center rounded-full ${
+                    !isPositive
+                      ? 'bg-rose-500/15 text-rose-500'
+                      : 'bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
+                  }`}
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.4} />
+                </span>
+                <span>Total Spending</span>
+              </div>
+              <p
+                className={`mt-2 text-lg font-bold tracking-tight tabular-nums ${
+                  !isPositive
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-slate-900 dark:text-slate-50'
+                }`}
+              >
+                {formatCurrency(totalSpending)}
+              </p>
+            </div>
+          </div>
+
+          {/* Modern Side-by-Side Comparison Bar Chart */}
+          <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-700/60">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Income vs. Spending
+              </span>
+              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                {monthTx.length} {monthTx.length === 1 ? 'entry' : 'entries'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 items-end gap-6 px-4 pt-2">
+              {/* Income Bar Column */}
+              <div className="flex flex-col items-center">
+                <span className="mb-2 text-xs font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                  {formatCurrency(totalIncome, true)}
+                </span>
+                <div className="flex h-36 w-full max-w-[110px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
+                  <div
+                    style={{ height: `${incomeBarPct}%` }}
+                    className="w-full rounded-xl bg-emerald-500 transition-all duration-500 ease-out"
+                  />
+                </div>
+                <span className="mt-2.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Income
+                </span>
+              </div>
+
+              {/* Spending Bar Column */}
+              <div className="flex flex-col items-center">
+                <span
+                  className={`mb-2 text-xs font-semibold tabular-nums ${
+                    !isPositive
+                      ? 'text-rose-500'
+                      : 'text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {formatCurrency(totalSpending, true)}
+                </span>
+                <div className="flex h-36 w-full max-w-[110px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
+                  <div
+                    style={{ height: `${spendingBarPct}%` }}
+                    className={`w-full rounded-xl transition-all duration-500 ease-out ${
+                      !isPositive
+                        ? 'bg-rose-500'
+                        : 'bg-indigo-500 dark:bg-indigo-400'
+                    }`}
+                  />
+                </div>
+                <span className="mt-2.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Spending
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Column: Household Split + Top Spending Preview */}
+        <div className="space-y-4 md:col-span-5">
+          {/* Household Split Card */}
+          <section className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400">
+                  <Users className="h-4 w-4" />
+                </span>
+                <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+                  Household Split
+                </h2>
+              </div>
+              <div className="flex items-center gap-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-indigo-500" />
+                  Me
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-teal-400" />
+                  Wife
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-5">
+              {/* Income Split */}
+              <div>
+                <div className="mb-2 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    Income Logged
+                  </span>
+                  <span className="font-medium text-slate-400 tabular-nums dark:text-slate-500">
+                    {formatCurrency(totalIncome)}
+                  </span>
+                </div>
+
+                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  {totalIncome > 0 ? (
+                    <>
+                      <div
+                        style={{ width: `${meIncomePct}%` }}
+                        className="h-full bg-indigo-500 transition-all duration-500"
+                      />
+                      <div
+                        style={{ width: `${wifeIncomePct}%` }}
+                        className="h-full bg-teal-400 transition-all duration-500"
+                      />
+                    </>
+                  ) : null}
+                </div>
+
+                <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
+                  <div>
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      Me:{' '}
+                    </span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(meIncome)}
+                    </span>
+                    {totalIncome > 0 && (
+                      <span className="ml-1 text-slate-400">
+                        ({meIncomePct}%)
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      Wife:{' '}
+                    </span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(wifeIncome)}
+                    </span>
+                    {totalIncome > 0 && (
+                      <span className="ml-1 text-slate-400">
+                        ({wifeIncomePct}%)
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100 dark:border-slate-700/60" />
+
+              {/* Spending Split */}
+              <div>
+                <div className="mb-2 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    Spending Logged
+                  </span>
+                  <span className="font-medium text-slate-400 tabular-nums dark:text-slate-500">
+                    {formatCurrency(totalSpending)}
+                  </span>
+                </div>
+
+                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  {totalSpending > 0 ? (
+                    <>
+                      <div
+                        style={{ width: `${meSpendPct}%` }}
+                        className="h-full bg-indigo-500 transition-all duration-500"
+                      />
+                      <div
+                        style={{ width: `${wifeSpendPct}%` }}
+                        className="h-full bg-teal-400 transition-all duration-500"
+                      />
+                    </>
+                  ) : null}
+                </div>
+
+                <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
+                  <div>
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      Me:{' '}
+                    </span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      {formatCurrency(meSpending)}
+                    </span>
+                    {totalSpending > 0 && (
+                      <span className="ml-1 text-slate-400">
+                        ({meSpendPct}%)
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      Wife:{' '}
+                    </span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      {formatCurrency(wifeSpending)}
+                    </span>
+                    {totalSpending > 0 && (
+                      <span className="ml-1 text-slate-400">
+                        ({wifeSpendPct}%)
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Top Categories Quick Card (visible on md+ to balance column heights) */}
+          {topCategories.length > 0 && (
+            <section className="hidden rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors md:block dark:border-slate-700/80 dark:bg-[#1E293B]">
+              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Top Spending Categories
+              </h2>
+              <div className="space-y-3">
+                {topCategories.map(({ meta, spent, pct }) => {
+                  const Icon = meta.icon
+                  return (
+                    <div key={meta.id} className="flex items-center gap-3">
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${meta.softBg} ${meta.textClass}`}
+                      >
+                        <Icon className="h-4 w-4" strokeWidth={2} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                            {meta.label}
+                          </span>
+                          <span className="font-bold text-slate-900 tabular-nums dark:text-slate-50">
+                            {formatCurrency(spent)}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                          <div
+                            style={{
+                              width: `${Math.max(5, Math.round(pct))}%`,
+                              backgroundColor: meta.color,
+                            }}
+                            className="h-full rounded-full"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
           )}
         </div>
-
-        {/* Income & Spending Totals */}
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
-                <ArrowDownLeft className="h-3.5 w-3.5" strokeWidth={2.4} />
-              </span>
-              <span>Total Income</span>
-            </div>
-            <p className="mt-2 text-lg font-bold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
-              {formatCurrency(totalIncome)}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-              <span
-                className={`flex h-5 w-5 items-center justify-center rounded-full ${
-                  !isPositive
-                    ? 'bg-rose-500/15 text-rose-500'
-                    : 'bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
-                }`}
-              >
-                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.4} />
-              </span>
-              <span>Total Spending</span>
-            </div>
-            <p
-              className={`mt-2 text-lg font-bold tracking-tight tabular-nums ${
-                !isPositive
-                  ? 'text-rose-600 dark:text-rose-400'
-                  : 'text-slate-900 dark:text-slate-50'
-              }`}
-            >
-              {formatCurrency(totalSpending)}
-            </p>
-          </div>
-        </div>
-
-        {/* Modern Side-by-Side Comparison Bar Chart */}
-        <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-700/60">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Income vs. Spending
-            </span>
-            <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
-              {monthTx.length} {monthTx.length === 1 ? 'entry' : 'entries'}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 items-end gap-6 px-4 pt-2">
-            {/* Income Bar Column */}
-            <div className="flex flex-col items-center">
-              <span className="mb-2 text-xs font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
-                {formatCurrency(totalIncome, true)}
-              </span>
-              <div className="flex h-36 w-full max-w-[96px] items-end rounded-2xl bg-slate-100/90 p-1.5 dark:bg-slate-900/60">
-                <div
-                  style={{ height: `${incomeBarPct}%` }}
-                  className="w-full rounded-xl bg-emerald-500 transition-all duration-500 ease-out"
-                />
-              </div>
-              <span className="mt-2.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-                Income
-              </span>
-            </div>
-
-            {/* Spending Bar Column */}
-            <div className="flex flex-col items-center">
-              <span
-                className={`mb-2 text-xs font-semibold tabular-nums ${
-                  !isPositive
-                    ? 'text-rose-500'
-                    : 'text-slate-700 dark:text-slate-200'
-                }`}
-              >
-                {formatCurrency(totalSpending, true)}
-              </span>
-              <div className="flex h-36 w-full max-w-[96px] items-end rounded-2xl bg-slate-100/90 p-1.5 dark:bg-slate-900/60">
-                <div
-                  style={{ height: `${spendingBarPct}%` }}
-                  className={`w-full rounded-xl transition-all duration-500 ease-out ${
-                    !isPositive
-                      ? 'bg-rose-500'
-                      : 'bg-indigo-500 dark:bg-indigo-400'
-                  }`}
-                />
-              </div>
-              <span className="mt-2.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-                Spending
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Household Split Card */}
-      <section className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400">
-              <Users className="h-4 w-4" />
-            </span>
-            <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-              Household Split
-            </h2>
-          </div>
-          <div className="flex items-center gap-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-indigo-500" />
-              Me
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-teal-400" />
-              Wife
-            </span>
-          </div>
-        </div>
-
-        <div className="space-y-5">
-          {/* Income Split */}
-          <div>
-            <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-200">
-                Income Logged
-              </span>
-              <span className="font-medium text-slate-400 tabular-nums dark:text-slate-500">
-                {formatCurrency(totalIncome)}
-              </span>
-            </div>
-
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-              {totalIncome > 0 ? (
-                <>
-                  <div
-                    style={{ width: `${meIncomePct}%` }}
-                    className="h-full bg-indigo-500 transition-all duration-500"
-                  />
-                  <div
-                    style={{ width: `${wifeIncomePct}%` }}
-                    className="h-full bg-teal-400 transition-all duration-500"
-                  />
-                </>
-              ) : null}
-            </div>
-
-            <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
-              <div>
-                <span className="font-semibold text-slate-800 dark:text-slate-100">
-                  Me:{' '}
-                </span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {formatCurrency(meIncome)}
-                </span>
-                {totalIncome > 0 && (
-                  <span className="ml-1 text-slate-400">({meIncomePct}%)</span>
-                )}
-              </div>
-              <div className="text-right">
-                <span className="font-semibold text-slate-800 dark:text-slate-100">
-                  Wife:{' '}
-                </span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {formatCurrency(wifeIncome)}
-                </span>
-                {totalIncome > 0 && (
-                  <span className="ml-1 text-slate-400">
-                    ({wifeIncomePct}%)
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="border-t border-slate-100 dark:border-slate-700/60" />
-
-          {/* Spending Split */}
-          <div>
-            <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-200">
-                Spending Logged
-              </span>
-              <span className="font-medium text-slate-400 tabular-nums dark:text-slate-500">
-                {formatCurrency(totalSpending)}
-              </span>
-            </div>
-
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-              {totalSpending > 0 ? (
-                <>
-                  <div
-                    style={{ width: `${meSpendPct}%` }}
-                    className="h-full bg-indigo-500 transition-all duration-500"
-                  />
-                  <div
-                    style={{ width: `${wifeSpendPct}%` }}
-                    className="h-full bg-teal-400 transition-all duration-500"
-                  />
-                </>
-              ) : null}
-            </div>
-
-            <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
-              <div>
-                <span className="font-semibold text-slate-800 dark:text-slate-100">
-                  Me:{' '}
-                </span>
-                <span className="font-semibold text-slate-700 dark:text-slate-200">
-                  {formatCurrency(meSpending)}
-                </span>
-                {totalSpending > 0 && (
-                  <span className="ml-1 text-slate-400">({meSpendPct}%)</span>
-                )}
-              </div>
-              <div className="text-right">
-                <span className="font-semibold text-slate-800 dark:text-slate-100">
-                  Wife:{' '}
-                </span>
-                <span className="font-semibold text-slate-700 dark:text-slate-200">
-                  {formatCurrency(wifeSpending)}
-                </span>
-                {totalSpending > 0 && (
-                  <span className="ml-1 text-slate-400">({wifeSpendPct}%)</span>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      </div>
     </div>
   )
 }

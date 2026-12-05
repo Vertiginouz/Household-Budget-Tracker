@@ -16,10 +16,10 @@ const TABS: { id: TabId; label: string; icon: typeof PlusCircle }[] = [
 export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   return (
     <nav
-      aria-label="Main navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/80 backdrop-blur-md transition-colors duration-200 dark:border-slate-800/90 dark:bg-[#0F172A]/80 pb-[env(safe-area-inset-bottom)]"
+      aria-label="Mobile navigation"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/80 backdrop-blur-md transition-colors duration-200 md:hidden dark:border-slate-800/90 dark:bg-[#0F172A]/80 pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
+      <div className="mx-auto grid max-w-lg grid-cols-4 px-2 py-1.5">
         {TABS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id
           return (
