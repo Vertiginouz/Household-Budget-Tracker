@@ -246,9 +246,23 @@ export function OverviewTab({
                 </span>
                 <span>Savings</span>
               </div>
-              <p className="mt-2 text-lg font-bold tracking-tight text-violet-600 tabular-nums dark:text-violet-400">
-                {formatCurrency(totalSavings)}
-              </p>
+              {excludedSavings > 0 ? (
+                <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
+                  <span className="text-lg font-bold tracking-tight text-violet-600 dark:text-violet-400">
+                    {formatCurrency(leftoverSavings)}
+                  </span>
+                  <span
+                    title="Pre-tax retirement (excluded from Leftover)"
+                    className="text-xs font-semibold text-violet-600/55 dark:text-violet-400/55"
+                  >
+                    + {formatCurrency(excludedSavings)} pre-tax
+                  </span>
+                </div>
+              ) : (
+                <p className="mt-2 text-lg font-bold tracking-tight text-violet-600 tabular-nums dark:text-violet-400">
+                  {formatCurrency(totalSavings)}
+                </p>
+              )}
             </div>
 
             <div
