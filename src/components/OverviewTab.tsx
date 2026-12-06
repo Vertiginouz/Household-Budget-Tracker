@@ -5,7 +5,7 @@ import {
   PiggyBank,
   Users,
 } from 'lucide-react'
-import { EXPENSE_CATEGORIES } from '../data/categories'
+import { EXPENSE_CATEGORIES, isExcludedFromLeftover } from '../data/categories'
 import { ALLOWED_EMAILS, getShortName } from '../lib/firebase'
 import type { HouseholdUser, Transaction } from '../types'
 import { formatCurrency, getMonthKey } from '../utils/format'
@@ -40,7 +40,14 @@ export function OverviewTab({
     .filter((t) => t.type === 'savings')
     .reduce((sum, t) => sum + t.amount, 0)
 
-  const leftover = totalIncome - totalExpenses - totalSavings
+  const excludedSavings = monthTx
+    .filter(
+      (t) => t.type === 'savings' && isExcludedFromLeftover(t.category)
+    )
+    .reduce((sum, t) => sum + t.amount, 0)
+
+  const leftoverSavings = totalSavings - excludedSavings
+  const leftover = totalIncome - totalExpenses - leftoverSavings
   const isPositive = leftover >= 0
   const leftoverRate =
     totalIncome > 0 ? Math.round((leftover / totalIncome) * 100) : 0
@@ -177,7 +184,9 @@ export function OverviewTab({
                 {formatCurrency(Math.abs(leftover))}
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
-                Income − Expenses − Savings
+                {excludedSavings > 0
+                  ? `Income − Expenses − Savings (excl. ${formatCurrency(excludedSavings)} pre-tax)`
+                  : 'Income − Expenses − Savings'}
               </p>
             </div>
             {totalIncome > 0 && (

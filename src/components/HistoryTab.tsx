@@ -1,6 +1,6 @@
 import { Pencil, Search, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { getCategoryMeta } from '../data/categories'
+import { getCategoryMeta, isExcludedFromLeftover } from '../data/categories'
 import { getMemberTone, getShortName } from '../lib/firebase'
 import type { Transaction } from '../types'
 import { formatCurrency, formatDateGroupHeader } from '../utils/format'
@@ -59,7 +59,13 @@ export function HistoryTab({
   const summarySavings = filtered
     .filter((t) => t.type === 'savings')
     .reduce((sum, t) => sum + t.amount, 0)
-  const summaryLeftover = summaryIncome - summaryExpenses - summarySavings
+  const summaryLeftoverSavings = filtered
+    .filter(
+      (t) => t.type === 'savings' && !isExcludedFromLeftover(t.category)
+    )
+    .reduce((sum, t) => sum + t.amount, 0)
+  const summaryLeftover =
+    summaryIncome - summaryExpenses - summaryLeftoverSavings
 
   return (
     <div className="animate-tab-enter space-y-4 md:space-y-5">
