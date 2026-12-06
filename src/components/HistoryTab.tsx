@@ -1,6 +1,7 @@
-import { Pencil, RotateCcw, Search, Trash2, X } from 'lucide-react'
+import { Pencil, Search, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { getCategoryMeta } from '../data/categories'
+import { getMemberTone, getShortName } from '../lib/firebase'
 import type { Transaction } from '../types'
 import { formatCurrency, formatDateGroupHeader } from '../utils/format'
 
@@ -8,7 +9,6 @@ interface HistoryTabProps {
   transactions: Transaction[]
   onEdit: (tx: Transaction) => void
   onDelete: (id: string) => void
-  onResetSampleData: () => void
 }
 
 type FilterMode = 'all' | 'income' | 'expense'
@@ -17,7 +17,6 @@ export function HistoryTab({
   transactions,
   onEdit,
   onDelete,
-  onResetSampleData,
 }: HistoryTabProps) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<FilterMode>('all')
@@ -31,7 +30,8 @@ export function HistoryTab({
         return (
           tx.note.toLowerCase().includes(query) ||
           tx.category.toLowerCase().includes(query) ||
-          tx.loggedBy.toLowerCase().includes(query) ||
+          tx.loggedByName.toLowerCase().includes(query) ||
+          tx.loggedByEmail.toLowerCase().includes(query) ||
           String(tx.amount).includes(query)
         )
       })
@@ -131,16 +131,6 @@ export function HistoryTab({
                   ? 'Try clearing your search or switching filters.'
                   : 'Log a new expense or income on the Log tab.'}
               </p>
-              {transactions.length === 0 && (
-                <button
-                  type="button"
-                  onClick={onResetSampleData}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-indigo-500/12 px-3.5 py-2 text-xs font-semibold text-indigo-600 transition-colors hover:bg-indigo-500/20 dark:bg-indigo-500/20 dark:text-indigo-300 cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Restore sample data
-                </button>
-              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -182,13 +172,18 @@ export function HistoryTab({
                                   {tx.category}
                                 </span>
                                 <span
+                                  title={tx.loggedByEmail}
                                   className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
-                                    tx.loggedBy === 'Me'
+                                    getMemberTone(tx.loggedByEmail) ===
+                                    'primary'
                                       ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
                                       : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
                                   }`}
                                 >
-                                  {tx.loggedBy}
+                                  {getShortName(
+                                    tx.loggedByName,
+                                    tx.loggedByEmail
+                                  )}
                                 </span>
                               </div>
                             </div>

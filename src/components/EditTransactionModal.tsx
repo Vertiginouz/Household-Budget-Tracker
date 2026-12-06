@@ -1,11 +1,11 @@
 import { X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { EXPENSE_CATEGORIES, INCOME_SOURCES } from '../data/categories'
+import { getShortName } from '../lib/firebase'
 import type {
   CategoryOrSource,
   ExpenseCategory,
   IncomeSource,
-  Person,
   Transaction,
   TransactionType,
 } from '../types'
@@ -28,7 +28,6 @@ export function EditTransactionModal({
   )
   const [note, setNote] = useState(transaction.note)
   const [date, setDate] = useState(transaction.date)
-  const [loggedBy, setLoggedBy] = useState<Person>(transaction.loggedBy)
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType)
@@ -54,7 +53,6 @@ export function EditTransactionModal({
       category,
       note: note.trim(),
       date,
-      loggedBy,
     })
   }
 
@@ -73,12 +71,22 @@ export function EditTransactionModal({
         className="w-full max-w-md rounded-[22px] border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-[#1E293B]"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2
-            id="edit-modal-title"
-            className="text-base font-semibold text-slate-900 dark:text-slate-50"
-          >
-            Edit Entry
-          </h2>
+          <div>
+            <h2
+              id="edit-modal-title"
+              className="text-base font-semibold text-slate-900 dark:text-slate-50"
+            >
+              Edit Entry
+            </h2>
+            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+              Logged by{' '}
+              {getShortName(
+                transaction.loggedByName,
+                transaction.loggedByEmail
+              )}{' '}
+              ({transaction.loggedByEmail})
+            </p>
+          </div>
           <button
             type="button"
             aria-label="Close modal"
@@ -178,46 +186,22 @@ export function EditTransactionModal({
             />
           </div>
 
-          {/* Date + Logged By */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="edit-date-input"
-                className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400"
-              >
-                Date
-              </label>
-              <input
-                id="edit-date-input"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100"
-                required
-              />
-            </div>
-
-            <div>
-              <span className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
-                Logged by
-              </span>
-              <div className="grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-900/60">
-                {(['Me', 'Wife'] as Person[]).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setLoggedBy(p)}
-                    className={`rounded-lg py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                      loggedBy === p
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
-                        : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {/* Date */}
+          <div>
+            <label
+              htmlFor="edit-date-input"
+              className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400"
+            >
+              Date
+            </label>
+            <input
+              id="edit-date-input"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100"
+              required
+            />
           </div>
 
           <div className="flex gap-2.5 pt-2">

@@ -3,7 +3,7 @@ import {
   Calendar,
   Check,
   FileText,
-  User,
+  UserCheck,
 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import {
@@ -11,11 +11,12 @@ import {
   getCategoryMeta,
   INCOME_SOURCES,
 } from '../data/categories'
+import { getMemberTone, getShortName } from '../lib/firebase'
 import type {
   CategoryOrSource,
   ExpenseCategory,
+  HouseholdUser,
   IncomeSource,
-  Person,
   TabId,
   Transaction,
   TransactionType,
@@ -30,12 +31,14 @@ import {
 } from '../utils/format'
 
 interface LogTabProps {
+  user: HouseholdUser
   transactions: Transaction[]
   onAddTransaction: (tx: Omit<Transaction, 'id' | 'createdAt'>) => void
   onNavigate: (tab: TabId) => void
 }
 
 export function LogTab({
+  user,
   transactions,
   onAddTransaction,
   onNavigate,
@@ -47,7 +50,6 @@ export function LogTab({
   const [incomeSource, setIncomeSource] = useState<IncomeSource>('Paycheck')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(getTodayISO)
-  const [loggedBy, setLoggedBy] = useState<Person>('Me')
   const [toast, setToast] = useState<string | null>(null)
 
   const parsedAmount = parseFloat(amountStr)
@@ -66,7 +68,8 @@ export function LogTab({
       category,
       note: note.trim(),
       date: date || getTodayISO(),
-      loggedBy,
+      loggedByName: user.displayName || getShortName(user.displayName, user.email),
+      loggedByEmail: user.email.toLowerCase(),
     })
 
     const formatted = formatCurrency(parsedAmount)
@@ -109,6 +112,8 @@ export function LogTab({
   const recentTx = [...transactions]
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
     .slice(0, 5)
+
+  const userTone = getMemberTone(user.email)
 
   return (
     <div className="animate-tab-enter grid grid-cols-1 items-start gap-5 md:grid-cols-12">
@@ -239,7 +244,7 @@ export function LogTab({
             </div>
           </div>
 
-          {/* Details Card: Note, Date, Logged By */}
+          {/* Details Card: Note, Date, Auto-tagged Signed-In User */}
           <div className="space-y-4 rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
             {/* Merchant / Note */}
             <div>
@@ -289,37 +294,30 @@ export function LogTab({
                 />
               </div>
 
-              {/* Logged By: Me / Wife */}
+              {/* Automatic User Attribution */}
               <div>
                 <span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                  <User className="h-3.5 w-3.5" />
-                  <span>Logged by</span>
+                  <UserCheck className="h-3.5 w-3.5" />
+                  <span>Logged automatically as</span>
                 </span>
-                <div
-                  role="radiogroup"
-                  aria-label="Logged by"
-                  className="grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-slate-700 dark:bg-slate-900/60"
-                >
-                  {(['Me', 'Wife'] as Person[]).map((person) => {
-                    const active = loggedBy === person
-                    return (
-                      <button
-                        key={person}
-                        type="button"
-                        id={`log-person-${person.toLowerCase()}`}
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => setLoggedBy(person)}
-                        className={`rounded-lg py-1.5 text-sm font-semibold transition-all duration-150 cursor-pointer ${
-                          active
-                            ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
-                            : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-                        }`}
-                      >
-                        {person}
-                      </button>
-                    )
-                  })}
+                <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-900/50">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white ${
+                      userTone === 'primary' ? 'bg-indigo-500' : 'bg-teal-500'
+                    }`}
+                  >
+                    {getShortName(user.displayName, user.email)
+                      .charAt(0)
+                      .toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {user.displayName || getShortName(user.displayName, user.email)}
+                    </p>
+                    <p className="truncate text-[10px] text-slate-400 dark:text-slate-500">
+                      {user.email}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -425,7 +423,7 @@ export function LogTab({
 
           {recentTx.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
-              No entries yet.
+              No entries yet. Log your first income or expense!
             </p>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-700/60">
@@ -449,7 +447,8 @@ export function LogTab({
                           {tx.note || tx.category}
                         </p>
                         <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                          {formatShortDate(tx.date)} · {tx.loggedBy}
+                          {formatShortDate(tx.date)} ·{' '}
+                          {getShortName(tx.loggedByName, tx.loggedByEmail)}
                         </p>
                       </div>
                     </div>

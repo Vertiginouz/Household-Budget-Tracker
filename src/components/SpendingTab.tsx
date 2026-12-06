@@ -1,6 +1,7 @@
 import { Check, ChevronDown, SlidersHorizontal, X } from 'lucide-react'
 import { useState } from 'react'
 import { EXPENSE_CATEGORIES } from '../data/categories'
+import { getMemberTone, getShortName } from '../lib/firebase'
 import type { CategoryLimits, ExpenseCategory, Transaction } from '../types'
 import {
   formatCurrency,
@@ -419,12 +420,16 @@ export function SpendingTab({
                                 <span>{formatShortDate(tx.date)}</span>
                                 <span
                                   className={`rounded-full px-1.5 py-0.25 text-[10px] font-semibold ${
-                                    tx.loggedBy === 'Me'
+                                    getMemberTone(tx.loggedByEmail) ===
+                                    'primary'
                                       ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
                                       : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
                                   }`}
                                 >
-                                  {tx.loggedBy}
+                                  {getShortName(
+                                    tx.loggedByName,
+                                    tx.loggedByEmail
+                                  )}
                                 </span>
                               </div>
                             </div>

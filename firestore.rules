@@ -1,0 +1,27 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAllowedHouseholdMember() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'awong605@gmail.com',
+          'sokolovadi93@gmail.com'
+        ];
+    }
+
+    match /transactions/{transactionId} {
+      allow read, write: if isAllowedHouseholdMember();
+    }
+
+    match /settings/{settingId} {
+      allow read, write: if isAllowedHouseholdMember();
+    }
+
+    // Explicitly block all other collections and users
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,7 +1,5 @@
 export type TransactionType = 'expense' | 'income'
 
-export type Person = 'Me' | 'Wife'
-
 export type ExpenseCategory =
   | 'Groceries'
   | 'Dining Out'
@@ -19,6 +17,13 @@ export type IncomeSource =
 
 export type CategoryOrSource = ExpenseCategory | IncomeSource
 
+export interface HouseholdUser {
+  uid: string
+  displayName: string
+  email: string
+  photoURL: string | null
+}
+
 export interface Transaction {
   id: string
   type: TransactionType
@@ -26,7 +31,8 @@ export interface Transaction {
   category: CategoryOrSource
   note: string
   date: string // YYYY-MM-DD
-  loggedBy: Person
+  loggedByName: string
+  loggedByEmail: string
   createdAt: number
 }
 

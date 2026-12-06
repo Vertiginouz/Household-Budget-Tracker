@@ -1,4 +1,21 @@
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signOut,
+} from 'firebase/auth'
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore'
 import { useEffect, useState } from 'react'
+import { AuthGate } from './components/AuthGate'
 import { BottomNav } from './components/BottomNav'
 import { EditTransactionModal } from './components/EditTransactionModal'
 import { Header } from './components/Header'
@@ -7,110 +24,191 @@ import { LogTab } from './components/LogTab'
 import { OverviewTab } from './components/OverviewTab'
 import { SpendingTab } from './components/SpendingTab'
 import { DEFAULT_CATEGORY_LIMITS } from './data/categories'
-import { createSampleTransactions } from './data/sampleData'
 import { useTheme } from './hooks/useTheme'
+import {
+  auth,
+  db,
+  isAllowedEmail,
+  isFirebaseConfigured,
+} from './lib/firebase'
 import type {
   CategoryLimits,
   ExpenseCategory,
+  HouseholdUser,
   TabId,
   Transaction,
 } from './types'
 import { getCurrentMonthKey } from './utils/format'
 
-const TRANSACTIONS_KEY = 'hearth-transactions-v1'
-const LIMITS_KEY = 'hearth-limits-v1'
-
-function loadInitialTransactions(): Transaction[] {
-  try {
-    const raw = localStorage.getItem(TRANSACTIONS_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed)) return parsed
-    }
-  } catch {
-    // Fallback to sample data
-  }
-  return createSampleTransactions()
-}
-
-function loadInitialLimits(): CategoryLimits {
-  try {
-    const raw = localStorage.getItem(LIMITS_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (parsed && typeof parsed === 'object') return parsed
-    }
-  } catch {
-    // Fallback to default limits
-  }
-  return DEFAULT_CATEGORY_LIMITS
-}
-
 export function App() {
   const { theme, setTheme } = useTheme()
   const [activeTab, setActiveTab] = useState<TabId>('log')
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey)
-  const [transactions, setTransactions] = useState<Transaction[]>(
-    loadInitialTransactions
+
+  // Auth state
+  const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured)
+  const [user, setUser] = useState<HouseholdUser | null>(null)
+  const [unauthorizedEmail, setUnauthorizedEmail] = useState<string | null>(
+    null
   )
-  const [categoryLimits, setCategoryLimits] =
-    useState<CategoryLimits>(loadInitialLimits)
+
+  // Firestore real-time state
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [categoryLimits, setCategoryLimits] = useState<CategoryLimits>(
+    DEFAULT_CATEGORY_LIMITS
+  )
   const [editingTx, setEditingTx] = useState<Transaction | null>(null)
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  )
 
+  // Track browser online/offline state for subtle UI indicator
   useEffect(() => {
-    try {
-      localStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(transactions))
-    } catch {
-      // Ignore storage quota errors
+    const handleOnline = () => setIsOnline(true)
+    const handleOffline = () => setIsOnline(false)
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
     }
-  }, [transactions])
+  }, [])
 
+  // Subscribe to Firebase Authentication
   useEffect(() => {
-    try {
-      localStorage.setItem(LIMITS_KEY, JSON.stringify(categoryLimits))
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [categoryLimits])
+    if (!auth) return
 
-  const handleAddTransaction = (newTx: Omit<Transaction, 'id' | 'createdAt'>) => {
-    const created: Transaction = {
+    // Complete any mobile redirect sign-in silently
+    getRedirectResult(auth).catch(() => {
+      // Handled by auth state listener
+    })
+
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      if (!fbUser) {
+        setUser(null)
+        setTransactions([])
+        setUnauthorizedEmail(null)
+        setAuthLoading(false)
+        return
+      }
+
+      const email = (fbUser.email ?? '').toLowerCase()
+      if (!isAllowedEmail(email)) {
+        setUser(null)
+        setTransactions([])
+        setUnauthorizedEmail(email || 'Unknown account')
+        setAuthLoading(false)
+        return
+      }
+
+      setUnauthorizedEmail(null)
+      setUser({
+        uid: fbUser.uid,
+        displayName: fbUser.displayName ?? email.split('@')[0],
+        email,
+        photoURL: fbUser.photoURL,
+      })
+      setAuthLoading(false)
+    })
+
+    return unsubscribe
+  }, [])
+
+  // Subscribe to Cloud Firestore (Transactions + Budget Targets) in real time
+  useEffect(() => {
+    if (!db || !user) return
+
+    const txQuery = query(
+      collection(db, 'transactions'),
+      orderBy('createdAt', 'desc')
+    )
+    const unsubTx = onSnapshot(txQuery, (snapshot) => {
+      const next: Transaction[] = snapshot.docs.map((docSnap) => {
+        const data = docSnap.data()
+        return {
+          id: docSnap.id,
+          type: data.type === 'income' ? 'income' : 'expense',
+          amount: Number(data.amount) || 0,
+          category: data.category ?? 'Other',
+          note: String(data.note ?? ''),
+          date: String(data.date ?? ''),
+          loggedByName: String(data.loggedByName ?? 'Member'),
+          loggedByEmail: String(data.loggedByEmail ?? ''),
+          createdAt: Number(data.createdAt) || 0,
+        }
+      })
+      setTransactions(next)
+    })
+
+    const budgetsRef = doc(db, 'settings', 'budgets')
+    const unsubBudgets = onSnapshot(budgetsRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data()
+        if (data.limits && typeof data.limits === 'object') {
+          setCategoryLimits(data.limits as CategoryLimits)
+        }
+      } else {
+        setCategoryLimits(DEFAULT_CATEGORY_LIMITS)
+      }
+    })
+
+    return () => {
+      unsubTx()
+      unsubBudgets()
+    }
+  }, [user])
+
+  const handleAddTransaction = (
+    newTx: Omit<Transaction, 'id' | 'createdAt'>
+  ) => {
+    if (!db) return
+    void addDoc(collection(db, 'transactions'), {
       ...newTx,
-      id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       createdAt: Date.now(),
-    }
-    setTransactions((prev) => [created, ...prev])
+    })
   }
 
   const handleUpdateTransaction = (updated: Transaction) => {
-    setTransactions((prev) =>
-      prev.map((tx) => (tx.id === updated.id ? updated : tx))
-    )
+    if (!db) return
+    const { id, ...fields } = updated
     setEditingTx(null)
+    void updateDoc(doc(db, 'transactions', id), fields)
   }
 
   const handleDeleteTransaction = (id: string) => {
-    setTransactions((prev) => prev.filter((tx) => tx.id !== id))
+    if (!db) return
+    void deleteDoc(doc(db, 'transactions', id))
   }
 
   const handleUpdateLimit = (
     category: ExpenseCategory,
     limit: number | undefined
   ) => {
-    setCategoryLimits((prev) => {
-      const next = { ...prev }
-      if (limit === undefined) {
-        delete next[category]
-      } else {
-        next[category] = limit
-      }
-      return next
-    })
+    if (!db) return
+    const next: CategoryLimits = { ...categoryLimits }
+    if (limit === undefined) {
+      delete next[category]
+    } else {
+      next[category] = limit
+    }
+    setCategoryLimits(next)
+    void setDoc(doc(db, 'settings', 'budgets'), { limits: next }, { merge: true })
   }
 
-  const handleResetSampleData = () => {
-    setTransactions(createSampleTransactions())
-    setCategoryLimits(DEFAULT_CATEGORY_LIMITS)
+  const handleSignOut = () => {
+    if (!auth) return
+    void signOut(auth)
+  }
+
+  // Show setup, loading, sign-in, or access-restricted gate when not authorized
+  if (!isFirebaseConfigured || authLoading || !user || unauthorizedEmail) {
+    return (
+      <AuthGate
+        loading={authLoading}
+        user={user}
+        unauthorizedEmail={unauthorizedEmail}
+      />
+    )
   }
 
   return (
@@ -120,11 +218,15 @@ export function App() {
         onThemeChange={setTheme}
         activeTab={activeTab}
         onTabChange={setActiveTab}
+        user={user}
+        isOnline={isOnline}
+        onSignOut={handleSignOut}
       />
 
       <main className="mx-auto max-w-6xl px-4 pt-4 pb-36 sm:px-6 md:pt-6 md:pb-12 lg:px-8">
         {activeTab === 'log' && (
           <LogTab
+            user={user}
             transactions={transactions}
             onAddTransaction={handleAddTransaction}
             onNavigate={setActiveTab}
@@ -133,6 +235,7 @@ export function App() {
 
         {activeTab === 'overview' && (
           <OverviewTab
+            user={user}
             transactions={transactions}
             selectedMonth={selectedMonth}
             onMonthChange={setSelectedMonth}
@@ -154,7 +257,6 @@ export function App() {
             transactions={transactions}
             onEdit={setEditingTx}
             onDelete={handleDeleteTransaction}
-            onResetSampleData={handleResetSampleData}
           />
         )}
       </main>

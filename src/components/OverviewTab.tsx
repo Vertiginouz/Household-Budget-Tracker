@@ -1,16 +1,19 @@
 import { ArrowDownLeft, ArrowUpRight, Users } from 'lucide-react'
 import { EXPENSE_CATEGORIES } from '../data/categories'
-import type { Transaction } from '../types'
+import { ALLOWED_EMAILS, getShortName } from '../lib/firebase'
+import type { HouseholdUser, Transaction } from '../types'
 import { formatCurrency, getMonthKey } from '../utils/format'
 import { MonthSelector } from './MonthSelector'
 
 interface OverviewTabProps {
+  user: HouseholdUser
   transactions: Transaction[]
   selectedMonth: string
   onMonthChange: (monthKey: string) => void
 }
 
 export function OverviewTab({
+  user,
   transactions,
   selectedMonth,
   onMonthChange,
@@ -43,35 +46,67 @@ export function OverviewTab({
     Math.round((totalSpending / maxVal) * 100)
   )
 
-  // Household Split calculations
-  const meIncome = monthTx
-    .filter((t) => t.type === 'income' && t.loggedBy === 'Me')
+  // Resolve real display names for the two household members
+  const member1Email = ALLOWED_EMAILS[0]
+  const member2Email = ALLOWED_EMAILS[1]
+
+  const resolveMemberLabel = (email: string): string => {
+    if (user.email.toLowerCase() === email) {
+      return getShortName(user.displayName, user.email)
+    }
+    const found = transactions.find(
+      (t) => t.loggedByEmail.toLowerCase() === email && t.loggedByName
+    )
+    return getShortName(found?.loggedByName, email)
+  }
+
+  const member1Name = resolveMemberLabel(member1Email)
+  const member2Name = resolveMemberLabel(member2Email)
+
+  const m1Income = monthTx
+    .filter(
+      (t) =>
+        t.type === 'income' && t.loggedByEmail.toLowerCase() === member1Email
+    )
     .reduce((sum, t) => sum + t.amount, 0)
-  const wifeIncome = monthTx
-    .filter((t) => t.type === 'income' && t.loggedBy === 'Wife')
+  const m2Income = monthTx
+    .filter(
+      (t) =>
+        t.type === 'income' && t.loggedByEmail.toLowerCase() === member2Email
+    )
     .reduce((sum, t) => sum + t.amount, 0)
 
-  const meSpending = monthTx
-    .filter((t) => t.type === 'expense' && t.loggedBy === 'Me')
+  const m1Spending = monthTx
+    .filter(
+      (t) =>
+        t.type === 'expense' && t.loggedByEmail.toLowerCase() === member1Email
+    )
     .reduce((sum, t) => sum + t.amount, 0)
-  const wifeSpending = monthTx
-    .filter((t) => t.type === 'expense' && t.loggedBy === 'Wife')
+  const m2Spending = monthTx
+    .filter(
+      (t) =>
+        t.type === 'expense' && t.loggedByEmail.toLowerCase() === member2Email
+    )
     .reduce((sum, t) => sum + t.amount, 0)
 
-  const meIncomePct =
-    totalIncome > 0 ? Math.round((meIncome / totalIncome) * 100) : 50
-  const wifeIncomePct = totalIncome > 0 ? 100 - meIncomePct : 50
+  const m1IncomePct =
+    totalIncome > 0 ? Math.round((m1Income / totalIncome) * 100) : 50
+  const m2IncomePct = totalIncome > 0 ? 100 - m1IncomePct : 50
 
-  const meSpendPct =
-    totalSpending > 0 ? Math.round((meSpending / totalSpending) * 100) : 50
-  const wifeSpendPct = totalSpending > 0 ? 100 - meSpendPct : 50
+  const m1SpendPct =
+    totalSpending > 0 ? Math.round((m1Spending / totalSpending) * 100) : 50
+  const m2SpendPct = totalSpending > 0 ? 100 - m1SpendPct : 50
 
   // Top 3 spending categories preview for wider screens
   const topCategories = EXPENSE_CATEGORIES.map((meta) => {
     const spent = monthTx
       .filter((t) => t.type === 'expense' && t.category === meta.id)
       .reduce((sum, t) => sum + t.amount, 0)
-    return { meta, spent, pct: totalSpending > 0 ? (spent / totalSpending) * 100 : 0 }
+    return {
+      meta,
+      spent,
+      pct: totalSpending > 0 ? (spent / totalSpending) * 100 : 0,
+    }
   })
     .filter((c) => c.spent > 0)
     .sort((a, b) => b.spent - a.spent)
@@ -215,7 +250,7 @@ export function OverviewTab({
         <div className="space-y-4 md:col-span-5">
           {/* Household Split Card */}
           <section className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400">
                   <Users className="h-4 w-4" />
@@ -227,11 +262,11 @@ export function OverviewTab({
               <div className="flex items-center gap-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 <span className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-indigo-500" />
-                  Me
+                  {member1Name}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-teal-400" />
-                  Wife
+                  {member2Name}
                 </span>
               </div>
             </div>
@@ -252,11 +287,11 @@ export function OverviewTab({
                   {totalIncome > 0 ? (
                     <>
                       <div
-                        style={{ width: `${meIncomePct}%` }}
+                        style={{ width: `${m1IncomePct}%` }}
                         className="h-full bg-indigo-500 transition-all duration-500"
                       />
                       <div
-                        style={{ width: `${wifeIncomePct}%` }}
+                        style={{ width: `${m2IncomePct}%` }}
                         className="h-full bg-teal-400 transition-all duration-500"
                       />
                     </>
@@ -266,27 +301,27 @@ export function OverviewTab({
                 <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
                   <div>
                     <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      Me:{' '}
+                      {member1Name}:{' '}
                     </span>
                     <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      {formatCurrency(meIncome)}
+                      {formatCurrency(m1Income)}
                     </span>
                     {totalIncome > 0 && (
                       <span className="ml-1 text-slate-400">
-                        ({meIncomePct}%)
+                        ({m1IncomePct}%)
                       </span>
                     )}
                   </div>
                   <div className="text-right">
                     <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      Wife:{' '}
+                      {member2Name}:{' '}
                     </span>
                     <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      {formatCurrency(wifeIncome)}
+                      {formatCurrency(m2Income)}
                     </span>
                     {totalIncome > 0 && (
                       <span className="ml-1 text-slate-400">
-                        ({wifeIncomePct}%)
+                        ({m2IncomePct}%)
                       </span>
                     )}
                   </div>
@@ -310,11 +345,11 @@ export function OverviewTab({
                   {totalSpending > 0 ? (
                     <>
                       <div
-                        style={{ width: `${meSpendPct}%` }}
+                        style={{ width: `${m1SpendPct}%` }}
                         className="h-full bg-indigo-500 transition-all duration-500"
                       />
                       <div
-                        style={{ width: `${wifeSpendPct}%` }}
+                        style={{ width: `${m2SpendPct}%` }}
                         className="h-full bg-teal-400 transition-all duration-500"
                       />
                     </>
@@ -324,27 +359,27 @@ export function OverviewTab({
                 <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
                   <div>
                     <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      Me:{' '}
+                      {member1Name}:{' '}
                     </span>
                     <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      {formatCurrency(meSpending)}
+                      {formatCurrency(m1Spending)}
                     </span>
                     {totalSpending > 0 && (
                       <span className="ml-1 text-slate-400">
-                        ({meSpendPct}%)
+                        ({m1SpendPct}%)
                       </span>
                     )}
                   </div>
                   <div className="text-right">
                     <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      Wife:{' '}
+                      {member2Name}:{' '}
                     </span>
                     <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      {formatCurrency(wifeSpending)}
+                      {formatCurrency(m2Spending)}
                     </span>
                     {totalSpending > 0 && (
                       <span className="ml-1 text-slate-400">
-                        ({wifeSpendPct}%)
+                        ({m2SpendPct}%)
                       </span>
                     )}
                   </div>
