@@ -324,16 +324,42 @@ export function OverviewTab({
                 </span>
               </div>
 
-              {/* Savings Bar */}
+              {/* Savings Bar (segmented: normal savings + transparent pre-tax retirement) */}
               <div className="flex flex-col items-center">
                 <span className="mb-2 text-[11px] font-semibold text-violet-600 tabular-nums sm:text-xs dark:text-violet-400">
                   {formatCurrency(totalSavings, true)}
                 </span>
                 <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
-                  <div
-                    style={{ height: `${savingsBarPct}%` }}
-                    className="w-full rounded-xl bg-violet-500 transition-all duration-500 ease-out dark:bg-violet-400"
-                  />
+                  {totalSavings > 0 && (
+                    <div
+                      id="savings-bar-segmented"
+                      style={{ height: `${savingsBarPct}%` }}
+                      className="flex w-full flex-col transition-all duration-500 ease-out"
+                    >
+                      {excludedSavings > 0 && (
+                        <div
+                          id="savings-bar-pretax"
+                          title={`Pre-tax retirement: ${formatCurrency(excludedSavings)} (excluded from Leftover)`}
+                          style={{ flexGrow: excludedSavings }}
+                          className={`min-h-[6px] w-full basis-0 border border-dashed border-violet-500/75 bg-violet-500/18 transition-all duration-500 ease-out dark:border-violet-400/75 dark:bg-violet-400/20 ${
+                            leftoverSavings > 0
+                              ? 'rounded-t-xl border-b-0'
+                              : 'rounded-xl'
+                          }`}
+                        />
+                      )}
+                      {leftoverSavings > 0 && (
+                        <div
+                          id="savings-bar-normal"
+                          title={`Savings: ${formatCurrency(leftoverSavings)}`}
+                          style={{ flexGrow: leftoverSavings }}
+                          className={`min-h-[6px] w-full basis-0 bg-violet-500 transition-all duration-500 ease-out dark:bg-violet-400 ${
+                            excludedSavings > 0 ? 'rounded-b-xl' : 'rounded-xl'
+                          }`}
+                        />
+                      )}
+                    </div>
+                  )}
                 </div>
                 <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
                   Savings
@@ -367,6 +393,33 @@ export function OverviewTab({
                 </span>
               </div>
             </div>
+
+            {excludedSavings > 0 && (
+              <div
+                id="savings-pretax-note"
+                className="mt-4 rounded-xl border border-violet-500/20 bg-violet-500/5 px-3 py-2.5 dark:border-violet-400/20 dark:bg-violet-400/8"
+              >
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-xs bg-violet-500 dark:bg-violet-400" />
+                    <span>
+                      Savings ({formatCurrency(leftoverSavings, true)})
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-violet-500/75 bg-violet-500/18 dark:border-violet-400/75 dark:bg-violet-400/20" />
+                    <span>
+                      Pre-tax retirement ({formatCurrency(excludedSavings, true)})
+                    </span>
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                  The transparent pre-tax retirement segment does not factor
+                  into Leftover since it is pre-tax money already taken out of
+                  your take-home paycheck.
+                </p>
+              </div>
+            )}
           </div>
         </section>
 
