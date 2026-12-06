@@ -5,6 +5,7 @@ import {
   HeartPulse,
   Home,
   MoreHorizontal,
+  PiggyBank,
   RotateCcw,
   ShoppingBag,
   ShoppingCart,
@@ -71,6 +72,14 @@ export const EXPENSE_CATEGORIES: CategoryMeta<ExpenseCategory>[] = [
     color: '#14B8A6',
     softBg: 'bg-teal-500/12 dark:bg-teal-500/15',
     textClass: 'text-teal-600 dark:text-teal-400',
+  },
+  {
+    id: 'Savings',
+    label: 'Savings',
+    icon: PiggyBank,
+    color: '#8B5CF6',
+    softBg: 'bg-violet-500/12 dark:bg-violet-500/15',
+    textClass: 'text-violet-600 dark:text-violet-400',
   },
   {
     id: 'Other',

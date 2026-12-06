@@ -7,6 +7,7 @@ export type ExpenseCategory =
   | 'Transportation'
   | 'Shopping'
   | 'Health/Personal'
+  | 'Savings'
   | 'Other'
 
 export type IncomeSource =
