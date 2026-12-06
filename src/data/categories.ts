@@ -5,6 +5,7 @@ import {
   HeartPulse,
   Home,
   MoreHorizontal,
+  PawPrint,
   PiggyBank,
   RotateCcw,
   ShoppingBag,
@@ -13,7 +14,12 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import type { CategoryLimits, ExpenseCategory, IncomeSource } from '../types'
+import type {
+  CategoryLimits,
+  ExpenseCategory,
+  IncomeSource,
+  SavingsCategory,
+} from '../types'
 
 export interface CategoryMeta<T extends string = string> {
   id: T
@@ -74,12 +80,12 @@ export const EXPENSE_CATEGORIES: CategoryMeta<ExpenseCategory>[] = [
     textClass: 'text-teal-600 dark:text-teal-400',
   },
   {
-    id: 'Savings',
-    label: 'Savings',
-    icon: PiggyBank,
-    color: '#8B5CF6',
-    softBg: 'bg-violet-500/12 dark:bg-violet-500/15',
-    textClass: 'text-violet-600 dark:text-violet-400',
+    id: 'Pets',
+    label: 'Pets',
+    icon: PawPrint,
+    color: '#F97316',
+    softBg: 'bg-orange-500/12 dark:bg-orange-500/15',
+    textClass: 'text-orange-600 dark:text-orange-400',
   },
   {
     id: 'Other',
@@ -126,6 +132,15 @@ export const INCOME_SOURCES: CategoryMeta<IncomeSource>[] = [
   },
 ]
 
+export const SAVINGS_META: CategoryMeta<SavingsCategory> = {
+  id: 'Savings',
+  label: 'Savings',
+  icon: PiggyBank,
+  color: '#8B5CF6',
+  softBg: 'bg-violet-500/12 dark:bg-violet-500/15',
+  textClass: 'text-violet-600 dark:text-violet-400',
+}
+
 export const DEFAULT_CATEGORY_LIMITS: CategoryLimits = {
   'Housing/Bills': 2400,
   Groceries: 600,
@@ -136,6 +151,7 @@ export const DEFAULT_CATEGORY_LIMITS: CategoryLimits = {
 }
 
 export function getCategoryMeta(category: string): CategoryMeta {
+  if (category === SAVINGS_META.id) return SAVINGS_META
   const found =
     EXPENSE_CATEGORIES.find((c) => c.id === category) ||
     INCOME_SOURCES.find((c) => c.id === category)

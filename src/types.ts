@@ -1,4 +1,4 @@
-export type TransactionType = 'expense' | 'income'
+export type TransactionType = 'expense' | 'income' | 'savings'
 
 export type ExpenseCategory =
   | 'Groceries'
@@ -7,7 +7,7 @@ export type ExpenseCategory =
   | 'Transportation'
   | 'Shopping'
   | 'Health/Personal'
-  | 'Savings'
+  | 'Pets'
   | 'Other'
 
 export type IncomeSource =
@@ -16,7 +16,9 @@ export type IncomeSource =
   | 'Side Hustle'
   | 'Refund/Other'
 
-export type CategoryOrSource = ExpenseCategory | IncomeSource
+export type SavingsCategory = 'Savings'
+
+export type CategoryOrSource = ExpenseCategory | IncomeSource | SavingsCategory
 
 export interface HouseholdUser {
   uid: string

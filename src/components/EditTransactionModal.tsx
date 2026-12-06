@@ -34,9 +34,11 @@ export function EditTransactionModal({
     if (nextType === 'expense') {
       const valid = EXPENSE_CATEGORIES.some((c) => c.id === category)
       if (!valid) setCategory('Groceries' as ExpenseCategory)
-    } else {
+    } else if (nextType === 'income') {
       const valid = INCOME_SOURCES.some((c) => c.id === category)
       if (!valid) setCategory('Paycheck' as IncomeSource)
+    } else {
+      setCategory('Savings')
     }
   }
 
@@ -50,7 +52,7 @@ export function EditTransactionModal({
       ...transaction,
       type,
       amount: Math.round(parsedAmount * 100) / 100,
-      category,
+      category: type === 'savings' ? 'Savings' : category,
       note: note.trim(),
       date,
     })
@@ -99,23 +101,27 @@ export function EditTransactionModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Type Switch */}
-          <div className="grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-900/60">
-            {(['expense', 'income'] as TransactionType[]).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => handleTypeChange(t)}
-                className={`rounded-lg py-1.5 text-xs font-semibold capitalize transition-colors cursor-pointer ${
-                  type === t
-                    ? t === 'income'
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
+          <div className="grid grid-cols-3 rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-900/60">
+            {(['expense', 'income', 'savings'] as TransactionType[]).map(
+              (t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => handleTypeChange(t)}
+                  className={`rounded-lg py-1.5 text-xs font-semibold capitalize transition-colors cursor-pointer ${
+                    type === t
+                      ? t === 'income'
+                        ? 'bg-emerald-500 text-white'
+                        : t === 'savings'
+                          ? 'bg-violet-500 text-white'
+                          : 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {t}
+                </button>
+              )
+            )}
           </div>
 
           {/* Amount */}
@@ -139,33 +145,35 @@ export function EditTransactionModal({
             />
           </div>
 
-          {/* Category / Source Pills */}
-          <div>
-            <span className="mb-2 block text-xs font-medium text-slate-500 dark:text-slate-400">
-              {type === 'expense' ? 'Category' : 'Source'}
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {options.map((opt) => {
-                const selected = category === opt.id
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setCategory(opt.id as CategoryOrSource)}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                      selected
-                        ? type === 'income'
-                          ? 'border-emerald-500 bg-emerald-500 text-white'
-                          : 'border-indigo-500 bg-indigo-600 text-white dark:bg-indigo-500'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                )
-              })}
+          {/* Category / Source Pills (for Expense and Income) */}
+          {type !== 'savings' && (
+            <div>
+              <span className="mb-2 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                {type === 'expense' ? 'Category' : 'Source'}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {options.map((opt) => {
+                  const selected = category === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setCategory(opt.id as CategoryOrSource)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                        selected
+                          ? type === 'income'
+                            ? 'border-emerald-500 bg-emerald-500 text-white'
+                            : 'border-indigo-500 bg-indigo-600 text-white dark:bg-indigo-500'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Note */}
           <div>

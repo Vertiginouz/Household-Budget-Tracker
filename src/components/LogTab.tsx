@@ -5,7 +5,7 @@ import {
   FileText,
   UserCheck,
 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   EXPENSE_CATEGORIES,
   getCategoryMeta,
@@ -50,7 +50,19 @@ export function LogTab({
   const [incomeSource, setIncomeSource] = useState<IncomeSource>('Paycheck')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(getTodayISO)
-  const [toast, setToast] = useState<string | null>(null)
+  const [popup, setPopup] = useState<{
+    message: string
+    visible: boolean
+  } | null>(null)
+  const fadeTimerRef = useRef<number | null>(null)
+  const clearTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current)
+      if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current)
+    }
+  }, [])
 
   const parsedAmount = parseFloat(amountStr)
   const isValidAmount = !Number.isNaN(parsedAmount) && parsedAmount > 0
@@ -60,7 +72,11 @@ export function LogTab({
     if (!isValidAmount) return
 
     const category: CategoryOrSource =
-      type === 'expense' ? expenseCategory : incomeSource
+      type === 'expense'
+        ? expenseCategory
+        : type === 'income'
+          ? incomeSource
+          : 'Savings'
 
     onAddTransaction({
       type,
@@ -73,17 +89,27 @@ export function LogTab({
     })
 
     const formatted = formatCurrency(parsedAmount)
-    setToast(
+    const message =
       type === 'income'
         ? `Added +${formatted} (${category})`
-        : `Logged ${formatted} in ${category}`
-    )
+        : type === 'savings'
+          ? `Saved ${formatted}`
+          : `Logged ${formatted} in ${category}`
+
+    if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current)
+    if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current)
+
+    setPopup({ message, visible: true })
     setAmountStr('')
     setNote('')
 
-    window.setTimeout(() => {
-      setToast((prev) => (prev ? null : prev))
-    }, 2600)
+    fadeTimerRef.current = window.setTimeout(() => {
+      setPopup((prev) => (prev ? { ...prev, visible: false } : null))
+    }, 1000)
+
+    clearTimerRef.current = window.setTimeout(() => {
+      setPopup(null)
+    }, 1300)
   }
 
   const activeItems = type === 'expense' ? EXPENSE_CATEGORIES : INCOME_SOURCES
@@ -97,15 +123,19 @@ export function LogTab({
   const monthIncome = monthTx
     .filter((t) => t.type === 'income')
     .reduce((sum, t) => sum + t.amount, 0)
-  const monthSpending = monthTx
+  const monthExpenses = monthTx
     .filter((t) => t.type === 'expense')
     .reduce((sum, t) => sum + t.amount, 0)
-  const monthNet = monthIncome - monthSpending
-  const isPositive = monthNet >= 0
-  const spentRatio =
+  const monthSavings = monthTx
+    .filter((t) => t.type === 'savings')
+    .reduce((sum, t) => sum + t.amount, 0)
+  const monthLeftover = monthIncome - monthExpenses - monthSavings
+  const isPositive = monthLeftover >= 0
+  const allocatedTotal = monthExpenses + monthSavings
+  const allocatedRatio =
     monthIncome > 0
-      ? Math.min(100, Math.round((monthSpending / monthIncome) * 100))
-      : monthSpending > 0
+      ? Math.min(100, Math.round((allocatedTotal / monthIncome) * 100))
+      : allocatedTotal > 0
         ? 100
         : 0
 
@@ -117,13 +147,32 @@ export function LogTab({
 
   return (
     <div className="animate-tab-enter grid grid-cols-1 items-start gap-5 md:grid-cols-12">
+      {/* Floating Confirmation Popup (1s visible, then fades out) */}
+      {popup && (
+        <div
+          id="log-confirm-popup"
+          role="status"
+          aria-live="polite"
+          className={`pointer-events-none fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-500/30 bg-slate-900/95 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition-all duration-300 md:bottom-8 dark:border-emerald-400/30 dark:bg-slate-800/95 ${
+            popup.visible
+              ? 'translate-y-0 opacity-100'
+              : 'translate-y-1.5 opacity-0'
+          }`}
+        >
+          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
+            <Check className="h-2.5 w-2.5" strokeWidth={3} />
+          </span>
+          <span className="whitespace-nowrap">{popup.message}</span>
+        </div>
+      )}
+
       {/* Primary Column: Quick Log Form */}
       <div className="space-y-4 md:col-span-7">
-        {/* Segmented Pill Toggle: Expense / Income */}
+        {/* Segmented Pill Toggle: Expense / Income / Savings */}
         <div
           role="tablist"
           aria-label="Transaction type"
-          className="grid grid-cols-2 rounded-2xl border border-slate-200 bg-slate-100/90 p-1 dark:border-slate-700/80 dark:bg-[#1E293B]"
+          className="grid grid-cols-3 rounded-2xl border border-slate-200 bg-slate-100/90 p-1 dark:border-slate-700/80 dark:bg-[#1E293B]"
         >
           <button
             type="button"
@@ -153,20 +202,21 @@ export function LogTab({
           >
             Income
           </button>
-        </div>
-
-        {/* Success Toast */}
-        {toast && (
-          <div
-            role="status"
-            className="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/12 px-4 py-3 text-sm font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+          <button
+            type="button"
+            id="log-type-savings"
+            role="tab"
+            aria-selected={type === 'savings'}
+            onClick={() => setType('savings')}
+            className={`rounded-xl py-2.5 text-sm font-semibold transition-all duration-200 cursor-pointer ${
+              type === 'savings'
+                ? 'bg-violet-500 text-white shadow-xs shadow-violet-500/20'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
           >
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
-              <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-            </span>
-            <span>{toast}</span>
-          </div>
-        )}
+            Savings
+          </button>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Large Currency Amount Input Card */}
@@ -175,14 +225,20 @@ export function LogTab({
               htmlFor="log-amount-input"
               className="block text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400"
             >
-              {type === 'expense' ? 'Expense Amount' : 'Income Amount'}
+              {type === 'expense'
+                ? 'Expense Amount'
+                : type === 'income'
+                  ? 'Income Amount'
+                  : 'Savings Amount'}
             </label>
             <div className="mt-2 flex items-baseline gap-1.5">
               <span
                 className={`text-3xl font-bold tracking-tight ${
                   type === 'income'
                     ? 'text-emerald-500'
-                    : 'text-slate-400 dark:text-slate-500'
+                    : type === 'savings'
+                      ? 'text-violet-500'
+                      : 'text-slate-400 dark:text-slate-500'
                 }`}
               >
                 $
@@ -202,47 +258,49 @@ export function LogTab({
             </div>
           </div>
 
-          {/* Category / Source Pills Card */}
-          <div className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
-            <p className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {type === 'expense' ? 'Category' : 'Income Source'}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {activeItems.map((item) => {
-                const Icon = item.icon
-                const isSelected = selectedId === item.id
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    id={`pill-${item.id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-                    onClick={() => {
-                      if (type === 'expense') {
-                        setExpenseCategory(item.id as ExpenseCategory)
-                      } else {
-                        setIncomeSource(item.id as IncomeSource)
-                      }
-                    }}
-                    className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer ${
-                      isSelected
-                        ? type === 'income'
-                          ? 'border-emerald-500 bg-emerald-500 text-white shadow-xs shadow-emerald-500/20'
-                          : 'border-indigo-500 bg-indigo-600 text-white shadow-xs shadow-indigo-500/20 dark:bg-indigo-500'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/80'
-                    }`}
-                  >
-                    <Icon
-                      className={`h-3.5 w-3.5 ${
-                        isSelected ? 'text-white' : item.textClass
+          {/* Category / Source Pills Card (for Expense and Income) */}
+          {type !== 'savings' && (
+            <div className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
+              <p className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {type === 'expense' ? 'Category' : 'Income Source'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {activeItems.map((item) => {
+                  const Icon = item.icon
+                  const isSelected = selectedId === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      id={`pill-${item.id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                      onClick={() => {
+                        if (type === 'expense') {
+                          setExpenseCategory(item.id as ExpenseCategory)
+                        } else {
+                          setIncomeSource(item.id as IncomeSource)
+                        }
+                      }}
+                      className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+                        isSelected
+                          ? type === 'income'
+                            ? 'border-emerald-500 bg-emerald-500 text-white shadow-xs shadow-emerald-500/20'
+                            : 'border-indigo-500 bg-indigo-600 text-white shadow-xs shadow-indigo-500/20 dark:bg-indigo-500'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/80'
                       }`}
-                      strokeWidth={2.2}
-                    />
-                    <span>{item.label}</span>
-                  </button>
-                )
-              })}
+                    >
+                      <Icon
+                        className={`h-3.5 w-3.5 ${
+                          isSelected ? 'text-white' : item.textClass
+                        }`}
+                        strokeWidth={2.2}
+                      />
+                      <span>{item.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Details Card: Note, Date, Auto-tagged Signed-In User */}
           <div className="space-y-4 rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
@@ -266,7 +324,9 @@ export function LogTab({
                 placeholder={
                   type === 'expense'
                     ? "e.g., Trader Joe's, Gas, Coffee..."
-                    : 'e.g., Bi-weekly Salary, Freelance...'
+                    : type === 'income'
+                      ? 'e.g., Bi-weekly Salary, Freelance...'
+                      : 'e.g., Emergency Fund, HYSA, Roth IRA...'
                 }
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -331,10 +391,16 @@ export function LogTab({
             className={`w-full rounded-2xl py-3.5 text-[15px] font-semibold text-white shadow-sm transition-all duration-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer ${
               type === 'income'
                 ? 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/20'
-                : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 dark:bg-indigo-500 dark:hover:bg-indigo-400'
+                : type === 'savings'
+                  ? 'bg-violet-500 hover:bg-violet-600 shadow-violet-500/20'
+                  : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 dark:bg-indigo-500 dark:hover:bg-indigo-400'
             }`}
           >
-            {type === 'income' ? 'Log Income' : 'Log Expense'}
+            {type === 'income'
+              ? 'Log Income'
+              : type === 'savings'
+                ? 'Log Savings'
+                : 'Log Expense'}
           </button>
         </form>
       </div>
@@ -354,10 +420,10 @@ export function LogTab({
                 }`}
               >
                 {isPositive ? '+' : '-'}
-                {formatCurrency(Math.abs(monthNet))}
+                {formatCurrency(Math.abs(monthLeftover))}
               </p>
               <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                Net Remaining
+                Leftover
               </p>
             </div>
 
@@ -371,33 +437,41 @@ export function LogTab({
             </button>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900/50">
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-900/50">
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 Income
               </span>
-              <p className="mt-0.5 text-sm font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
+              <p className="mt-0.5 truncate text-sm font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
                 {formatCurrency(monthIncome)}
               </p>
             </div>
-            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900/50">
+            <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-900/50">
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                Spending
+                Expenses
               </span>
-              <p className="mt-0.5 text-sm font-bold text-slate-900 tabular-nums dark:text-slate-50">
-                {formatCurrency(monthSpending)}
+              <p className="mt-0.5 truncate text-sm font-bold text-slate-900 tabular-nums dark:text-slate-50">
+                {formatCurrency(monthExpenses)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-900/50">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Savings
+              </span>
+              <p className="mt-0.5 truncate text-sm font-bold text-violet-600 tabular-nums dark:text-violet-400">
+                {formatCurrency(monthSavings)}
               </p>
             </div>
           </div>
 
           <div className="mt-4">
             <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              <span>Budget used</span>
-              <span className="tabular-nums">{spentRatio}% of income</span>
+              <span>Allocated (Expenses + Savings)</span>
+              <span className="tabular-nums">{allocatedRatio}% of income</span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
               <div
-                style={{ width: `${spentRatio}%` }}
+                style={{ width: `${allocatedRatio}%` }}
                 className={`h-full rounded-full transition-all duration-500 ${
                   !isPositive ? 'bg-rose-500' : 'bg-indigo-500 dark:bg-indigo-400'
                 }`}
@@ -423,7 +497,7 @@ export function LogTab({
 
           {recentTx.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
-              No entries yet. Log your first income or expense!
+              No entries yet. Log your first income, expense, or savings!
             </p>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-700/60">
@@ -431,6 +505,7 @@ export function LogTab({
                 const meta = getCategoryMeta(tx.category)
                 const Icon = meta.icon
                 const isIncome = tx.type === 'income'
+                const isSavings = tx.type === 'savings'
                 return (
                   <li
                     key={tx.id}
@@ -456,7 +531,9 @@ export function LogTab({
                       className={`shrink-0 text-[13px] font-semibold tabular-nums ${
                         isIncome
                           ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-slate-900 dark:text-slate-100'
+                          : isSavings
+                            ? 'text-violet-600 dark:text-violet-400'
+                            : 'text-slate-900 dark:text-slate-100'
                       }`}
                     >
                       {isIncome ? '+' : ''}

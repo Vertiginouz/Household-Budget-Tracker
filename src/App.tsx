@@ -125,9 +125,15 @@ export function App() {
     const unsubTx = onSnapshot(txQuery, (snapshot) => {
       const next: Transaction[] = snapshot.docs.map((docSnap) => {
         const data = docSnap.data()
+        const type =
+          data.type === 'income'
+            ? 'income'
+            : data.type === 'savings'
+              ? 'savings'
+              : 'expense'
         return {
           id: docSnap.id,
-          type: data.type === 'income' ? 'income' : 'expense',
+          type,
           amount: Number(data.amount) || 0,
           category: data.category ?? 'Other',
           note: String(data.note ?? ''),

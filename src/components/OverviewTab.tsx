@@ -1,4 +1,10 @@
-import { ArrowDownLeft, ArrowUpRight, Users } from 'lucide-react'
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Coins,
+  PiggyBank,
+  Users,
+} from 'lucide-react'
 import { EXPENSE_CATEGORIES } from '../data/categories'
 import { ALLOWED_EMAILS, getShortName } from '../lib/firebase'
 import type { HouseholdUser, Transaction } from '../types'
@@ -26,24 +32,42 @@ export function OverviewTab({
     .filter((t) => t.type === 'income')
     .reduce((sum, t) => sum + t.amount, 0)
 
-  const totalSpending = monthTx
+  const totalExpenses = monthTx
     .filter((t) => t.type === 'expense')
     .reduce((sum, t) => sum + t.amount, 0)
 
-  const netRemaining = totalIncome - totalSpending
-  const isPositive = netRemaining >= 0
-  const savingsRate =
-    totalIncome > 0 ? Math.round((netRemaining / totalIncome) * 100) : 0
+  const totalSavings = monthTx
+    .filter((t) => t.type === 'savings')
+    .reduce((sum, t) => sum + t.amount, 0)
 
-  // Comparison bar heights (relative to max of income/spending)
-  const maxVal = Math.max(totalIncome, totalSpending, 1)
+  const leftover = totalIncome - totalExpenses - totalSavings
+  const isPositive = leftover >= 0
+  const leftoverRate =
+    totalIncome > 0 ? Math.round((leftover / totalIncome) * 100) : 0
+
+  // Comparison bar heights (relative to max of all 4 buckets)
+  const maxVal = Math.max(
+    totalIncome,
+    totalExpenses,
+    totalSavings,
+    Math.abs(leftover),
+    1
+  )
   const incomeBarPct = Math.max(
     totalIncome > 0 ? 8 : 0,
     Math.round((totalIncome / maxVal) * 100)
   )
-  const spendingBarPct = Math.max(
-    totalSpending > 0 ? 8 : 0,
-    Math.round((totalSpending / maxVal) * 100)
+  const expensesBarPct = Math.max(
+    totalExpenses > 0 ? 8 : 0,
+    Math.round((totalExpenses / maxVal) * 100)
+  )
+  const savingsBarPct = Math.max(
+    totalSavings > 0 ? 8 : 0,
+    Math.round((totalSavings / maxVal) * 100)
+  )
+  const leftoverBarPct = Math.max(
+    leftover !== 0 ? 8 : 0,
+    Math.round((Math.abs(leftover) / maxVal) * 100)
   )
 
   // Resolve real display names for the two household members
@@ -76,16 +100,29 @@ export function OverviewTab({
     )
     .reduce((sum, t) => sum + t.amount, 0)
 
-  const m1Spending = monthTx
+  const m1Expenses = monthTx
     .filter(
       (t) =>
         t.type === 'expense' && t.loggedByEmail.toLowerCase() === member1Email
     )
     .reduce((sum, t) => sum + t.amount, 0)
-  const m2Spending = monthTx
+  const m2Expenses = monthTx
     .filter(
       (t) =>
         t.type === 'expense' && t.loggedByEmail.toLowerCase() === member2Email
+    )
+    .reduce((sum, t) => sum + t.amount, 0)
+
+  const m1Savings = monthTx
+    .filter(
+      (t) =>
+        t.type === 'savings' && t.loggedByEmail.toLowerCase() === member1Email
+    )
+    .reduce((sum, t) => sum + t.amount, 0)
+  const m2Savings = monthTx
+    .filter(
+      (t) =>
+        t.type === 'savings' && t.loggedByEmail.toLowerCase() === member2Email
     )
     .reduce((sum, t) => sum + t.amount, 0)
 
@@ -93,9 +130,13 @@ export function OverviewTab({
     totalIncome > 0 ? Math.round((m1Income / totalIncome) * 100) : 50
   const m2IncomePct = totalIncome > 0 ? 100 - m1IncomePct : 50
 
-  const m1SpendPct =
-    totalSpending > 0 ? Math.round((m1Spending / totalSpending) * 100) : 50
-  const m2SpendPct = totalSpending > 0 ? 100 - m1SpendPct : 50
+  const m1ExpensePct =
+    totalExpenses > 0 ? Math.round((m1Expenses / totalExpenses) * 100) : 50
+  const m2ExpensePct = totalExpenses > 0 ? 100 - m1ExpensePct : 50
+
+  const m1SavingsPct =
+    totalSavings > 0 ? Math.round((m1Savings / totalSavings) * 100) : 50
+  const m2SavingsPct = totalSavings > 0 ? 100 - m1SavingsPct : 50
 
   // Top 3 spending categories preview for wider screens
   const topCategories = EXPENSE_CATEGORIES.map((meta) => {
@@ -105,7 +146,7 @@ export function OverviewTab({
     return {
       meta,
       spent,
-      pct: totalSpending > 0 ? (spent / totalSpending) * 100 : 0,
+      pct: totalExpenses > 0 ? (spent / totalExpenses) * 100 : 0,
     }
   })
     .filter((c) => c.spent > 0)
@@ -119,20 +160,24 @@ export function OverviewTab({
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12 md:gap-5">
-        {/* Income vs. Spending Hero Card */}
+        {/* 4-Bucket Hero Card: Income, Expenses, Savings, Leftover */}
         <section className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors md:col-span-7 dark:border-slate-700/80 dark:bg-[#1E293B]">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Net Remaining
+                Leftover
               </p>
               <p
+                id="overview-leftover-hero"
                 className={`mt-1 text-3xl font-bold tracking-tight tabular-nums ${
                   isPositive ? 'text-emerald-500' : 'text-rose-500'
                 }`}
               >
                 {isPositive ? '+' : '-'}
-                {formatCurrency(Math.abs(netRemaining))}
+                {formatCurrency(Math.abs(leftover))}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                Income − Expenses − Savings
               </p>
             </div>
             {totalIncome > 0 && (
@@ -144,102 +189,172 @@ export function OverviewTab({
                 }`}
               >
                 {isPositive
-                  ? `${savingsRate}% saved`
-                  : `${Math.abs(savingsRate)}% over`}
+                  ? `${leftoverRate}% left`
+                  : `${Math.abs(leftoverRate)}% over`}
               </span>
             )}
           </div>
 
-          {/* Income & Spending Totals */}
+          {/* 4 Buckets Grid: Income, Expenses, Savings, Leftover */}
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45">
+            <div
+              id="bucket-income"
+              className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+            >
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
                   <ArrowDownLeft className="h-3.5 w-3.5" strokeWidth={2.4} />
                 </span>
-                <span>Total Income</span>
+                <span>Income</span>
               </div>
               <p className="mt-2 text-lg font-bold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
                 {formatCurrency(totalIncome)}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45">
+            <div
+              id="bucket-expenses"
+              className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-500 dark:text-indigo-400">
+                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.4} />
+                </span>
+                <span>Expenses</span>
+              </div>
+              <p className="mt-2 text-lg font-bold tracking-tight text-slate-900 tabular-nums dark:text-slate-50">
+                {formatCurrency(totalExpenses)}
+              </p>
+            </div>
+
+            <div
+              id="bucket-savings"
+              className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 dark:text-violet-400">
+                  <PiggyBank className="h-3.5 w-3.5" strokeWidth={2.2} />
+                </span>
+                <span>Savings</span>
+              </div>
+              <p className="mt-2 text-lg font-bold tracking-tight text-violet-600 tabular-nums dark:text-violet-400">
+                {formatCurrency(totalSavings)}
+              </p>
+            </div>
+
+            <div
+              id="bucket-leftover"
+              className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+            >
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                 <span
                   className={`flex h-5 w-5 items-center justify-center rounded-full ${
-                    !isPositive
-                      ? 'bg-rose-500/15 text-rose-500'
-                      : 'bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
+                    isPositive
+                      ? 'bg-emerald-500/15 text-emerald-500'
+                      : 'bg-rose-500/15 text-rose-500'
                   }`}
                 >
-                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.4} />
+                  <Coins className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </span>
-                <span>Total Spending</span>
+                <span>Leftover</span>
               </div>
               <p
                 className={`mt-2 text-lg font-bold tracking-tight tabular-nums ${
-                  !isPositive
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : 'text-slate-900 dark:text-slate-50'
+                  isPositive
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
                 }`}
               >
-                {formatCurrency(totalSpending)}
+                {isPositive ? '+' : '-'}
+                {formatCurrency(Math.abs(leftover))}
               </p>
             </div>
           </div>
 
-          {/* Modern Side-by-Side Comparison Bar Chart */}
+          {/* 4-Bucket Side-by-Side Comparison Bar Chart */}
           <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-700/60">
             <div className="mb-3 flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Income vs. Spending
+                Monthly Buckets
               </span>
               <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
                 {monthTx.length} {monthTx.length === 1 ? 'entry' : 'entries'}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 items-end gap-6 px-4 pt-2">
-              {/* Income Bar Column */}
+            <div className="grid grid-cols-4 items-end gap-3 px-1 pt-2 sm:gap-5 sm:px-3">
+              {/* Income Bar */}
               <div className="flex flex-col items-center">
-                <span className="mb-2 text-xs font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                <span className="mb-2 text-[11px] font-semibold text-emerald-600 tabular-nums sm:text-xs dark:text-emerald-400">
                   {formatCurrency(totalIncome, true)}
                 </span>
-                <div className="flex h-36 w-full max-w-[110px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
+                <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
                   <div
                     style={{ height: `${incomeBarPct}%` }}
                     className="w-full rounded-xl bg-emerald-500 transition-all duration-500 ease-out"
                   />
                 </div>
-                <span className="mt-2.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
                   Income
                 </span>
               </div>
 
-              {/* Spending Bar Column */}
+              {/* Expenses Bar */}
+              <div className="flex flex-col items-center">
+                <span className="mb-2 text-[11px] font-semibold text-slate-700 tabular-nums sm:text-xs dark:text-slate-200">
+                  {formatCurrency(totalExpenses, true)}
+                </span>
+                <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
+                  <div
+                    style={{ height: `${expensesBarPct}%` }}
+                    className="w-full rounded-xl bg-indigo-500 transition-all duration-500 ease-out dark:bg-indigo-400"
+                  />
+                </div>
+                <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
+                  Expenses
+                </span>
+              </div>
+
+              {/* Savings Bar */}
+              <div className="flex flex-col items-center">
+                <span className="mb-2 text-[11px] font-semibold text-violet-600 tabular-nums sm:text-xs dark:text-violet-400">
+                  {formatCurrency(totalSavings, true)}
+                </span>
+                <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
+                  <div
+                    style={{ height: `${savingsBarPct}%` }}
+                    className="w-full rounded-xl bg-violet-500 transition-all duration-500 ease-out dark:bg-violet-400"
+                  />
+                </div>
+                <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
+                  Savings
+                </span>
+              </div>
+
+              {/* Leftover Bar */}
               <div className="flex flex-col items-center">
                 <span
-                  className={`mb-2 text-xs font-semibold tabular-nums ${
-                    !isPositive
-                      ? 'text-rose-500'
-                      : 'text-slate-700 dark:text-slate-200'
+                  className={`mb-2 text-[11px] font-semibold tabular-nums sm:text-xs ${
+                    isPositive
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-500'
                   }`}
                 >
-                  {formatCurrency(totalSpending, true)}
+                  {!isPositive && '-'}
+                  {formatCurrency(Math.abs(leftover), true)}
                 </span>
-                <div className="flex h-36 w-full max-w-[110px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
+                <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
                   <div
-                    style={{ height: `${spendingBarPct}%` }}
+                    style={{ height: `${leftoverBarPct}%` }}
                     className={`w-full rounded-xl transition-all duration-500 ease-out ${
-                      !isPositive
-                        ? 'bg-rose-500'
-                        : 'bg-indigo-500 dark:bg-indigo-400'
+                      isPositive
+                        ? 'bg-teal-500 dark:bg-teal-400'
+                        : 'bg-rose-500'
                     }`}
                   />
                 </div>
-                <span className="mt-2.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-                  Spending
+                <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
+                  Leftover
                 </span>
               </div>
             </div>
@@ -330,26 +445,26 @@ export function OverviewTab({
 
               <div className="border-t border-slate-100 dark:border-slate-700/60" />
 
-              {/* Spending Split */}
+              {/* Expenses Split */}
               <div>
                 <div className="mb-2 flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    Spending Logged
+                    Expenses Logged
                   </span>
                   <span className="font-medium text-slate-400 tabular-nums dark:text-slate-500">
-                    {formatCurrency(totalSpending)}
+                    {formatCurrency(totalExpenses)}
                   </span>
                 </div>
 
                 <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  {totalSpending > 0 ? (
+                  {totalExpenses > 0 ? (
                     <>
                       <div
-                        style={{ width: `${m1SpendPct}%` }}
+                        style={{ width: `${m1ExpensePct}%` }}
                         className="h-full bg-indigo-500 transition-all duration-500"
                       />
                       <div
-                        style={{ width: `${m2SpendPct}%` }}
+                        style={{ width: `${m2ExpensePct}%` }}
                         className="h-full bg-teal-400 transition-all duration-500"
                       />
                     </>
@@ -362,11 +477,11 @@ export function OverviewTab({
                       {member1Name}:{' '}
                     </span>
                     <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      {formatCurrency(m1Spending)}
+                      {formatCurrency(m1Expenses)}
                     </span>
-                    {totalSpending > 0 && (
+                    {totalExpenses > 0 && (
                       <span className="ml-1 text-slate-400">
-                        ({m1SpendPct}%)
+                        ({m1ExpensePct}%)
                       </span>
                     )}
                   </div>
@@ -375,11 +490,69 @@ export function OverviewTab({
                       {member2Name}:{' '}
                     </span>
                     <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      {formatCurrency(m2Spending)}
+                      {formatCurrency(m2Expenses)}
                     </span>
-                    {totalSpending > 0 && (
+                    {totalExpenses > 0 && (
                       <span className="ml-1 text-slate-400">
-                        ({m2SpendPct}%)
+                        ({m2ExpensePct}%)
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100 dark:border-slate-700/60" />
+
+              {/* Savings Split */}
+              <div>
+                <div className="mb-2 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    Savings Logged
+                  </span>
+                  <span className="font-medium text-slate-400 tabular-nums dark:text-slate-500">
+                    {formatCurrency(totalSavings)}
+                  </span>
+                </div>
+
+                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  {totalSavings > 0 ? (
+                    <>
+                      <div
+                        style={{ width: `${m1SavingsPct}%` }}
+                        className="h-full bg-indigo-500 transition-all duration-500"
+                      />
+                      <div
+                        style={{ width: `${m2SavingsPct}%` }}
+                        className="h-full bg-teal-400 transition-all duration-500"
+                      />
+                    </>
+                  ) : null}
+                </div>
+
+                <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
+                  <div>
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      {member1Name}:{' '}
+                    </span>
+                    <span className="font-semibold text-violet-600 dark:text-violet-400">
+                      {formatCurrency(m1Savings)}
+                    </span>
+                    {totalSavings > 0 && (
+                      <span className="ml-1 text-slate-400">
+                        ({m1SavingsPct}%)
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      {member2Name}:{' '}
+                    </span>
+                    <span className="font-semibold text-violet-600 dark:text-violet-400">
+                      {formatCurrency(m2Savings)}
+                    </span>
+                    {totalSavings > 0 && (
+                      <span className="ml-1 text-slate-400">
+                        ({m2SavingsPct}%)
                       </span>
                     )}
                   </div>
