@@ -385,9 +385,23 @@ export function OverviewTab({
 
               {/* Savings Bar (segmented by savings category; pre-tax retirement transparent on top) */}
               <div className="flex flex-col items-center">
-                <span className="mb-2 text-[11px] font-semibold text-violet-600 tabular-nums sm:text-xs dark:text-violet-400">
-                  {formatCurrency(totalSavings, true)}
-                </span>
+                {excludedSavings > 0 ? (
+                  <span className="mb-2 flex flex-wrap items-baseline justify-center gap-x-1 text-center text-[11px] font-semibold tabular-nums sm:text-xs">
+                    <span className="text-violet-600 dark:text-violet-400">
+                      {formatCurrency(leftoverSavings, true)}
+                    </span>
+                    <span
+                      title="Pre-tax retirement (excluded from Leftover)"
+                      className="text-[10px] text-violet-600/55 sm:text-[11px] dark:text-violet-400/55"
+                    >
+                      +{formatCurrency(excludedSavings, true)}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="mb-2 text-[11px] font-semibold text-violet-600 tabular-nums sm:text-xs dark:text-violet-400">
+                    {formatCurrency(totalSavings, true)}
+                  </span>
+                )}
                 <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
                   {totalSavings > 0 && (
                     <div
