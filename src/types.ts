@@ -16,9 +16,19 @@ export type IncomeSource =
   | 'Side Hustle'
   | 'Refund/Other'
 
-export type SavingsCategory = 'Savings'
+export type SavingsCategory =
+  | 'Vacation'
+  | 'House'
+  | 'Personal'
+  | 'Guilt-free'
+  | 'Pre-tax retirement'
+  | 'After-tax retirement'
 
-export type CategoryOrSource = ExpenseCategory | IncomeSource | SavingsCategory
+export type CategoryOrSource =
+  | ExpenseCategory
+  | IncomeSource
+  | SavingsCategory
+  | 'Savings'
 
 export interface HouseholdUser {
   uid: string

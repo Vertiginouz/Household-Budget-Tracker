@@ -4,12 +4,17 @@ import {
   Car,
   HeartPulse,
   Home,
+  Landmark,
   MoreHorizontal,
   PawPrint,
   PiggyBank,
+  Plane,
   RotateCcw,
   ShoppingBag,
   ShoppingCart,
+  Sparkles,
+  TrendingUp,
+  User,
   Utensils,
   Wallet,
   type LucideIcon,
@@ -132,13 +137,71 @@ export const INCOME_SOURCES: CategoryMeta<IncomeSource>[] = [
   },
 ]
 
-export const SAVINGS_META: CategoryMeta<SavingsCategory> = {
+export const SAVINGS_CATEGORIES: CategoryMeta<SavingsCategory>[] = [
+  {
+    id: 'Vacation',
+    label: 'Vacation',
+    icon: Plane,
+    color: '#0EA5E9',
+    softBg: 'bg-sky-500/12 dark:bg-sky-500/15',
+    textClass: 'text-sky-600 dark:text-sky-400',
+  },
+  {
+    id: 'House',
+    label: 'House',
+    icon: Home,
+    color: '#6366F1',
+    softBg: 'bg-indigo-500/12 dark:bg-indigo-500/15',
+    textClass: 'text-indigo-600 dark:text-indigo-400',
+  },
+  {
+    id: 'Personal',
+    label: 'Personal',
+    icon: User,
+    color: '#8B5CF6',
+    softBg: 'bg-violet-500/12 dark:bg-violet-500/15',
+    textClass: 'text-violet-600 dark:text-violet-400',
+  },
+  {
+    id: 'Guilt-free',
+    label: 'Guilt-free',
+    icon: Sparkles,
+    color: '#D946EF',
+    softBg: 'bg-fuchsia-500/12 dark:bg-fuchsia-500/15',
+    textClass: 'text-fuchsia-600 dark:text-fuchsia-400',
+  },
+  {
+    id: 'Pre-tax retirement',
+    label: 'Pre-tax retirement',
+    icon: Landmark,
+    color: '#F59E0B',
+    softBg: 'bg-amber-500/12 dark:bg-amber-500/15',
+    textClass: 'text-amber-600 dark:text-amber-400',
+  },
+  {
+    id: 'After-tax retirement',
+    label: 'After-tax retirement',
+    icon: TrendingUp,
+    color: '#14B8A6',
+    softBg: 'bg-teal-500/12 dark:bg-teal-500/15',
+    textClass: 'text-teal-600 dark:text-teal-400',
+  },
+]
+
+export const SAVINGS_META: CategoryMeta<'Savings'> = {
   id: 'Savings',
   label: 'Savings',
   icon: PiggyBank,
   color: '#8B5CF6',
   softBg: 'bg-violet-500/12 dark:bg-violet-500/15',
   textClass: 'text-violet-600 dark:text-violet-400',
+}
+
+export const LEFTOVER_EXCLUDED_SAVINGS_CATEGORIES: ReadonlySet<string> =
+  new Set(['Pre-tax retirement'])
+
+export function isExcludedFromLeftover(category: string): boolean {
+  return LEFTOVER_EXCLUDED_SAVINGS_CATEGORIES.has(category)
 }
 
 export const DEFAULT_CATEGORY_LIMITS: CategoryLimits = {
@@ -154,6 +217,7 @@ export function getCategoryMeta(category: string): CategoryMeta {
   if (category === SAVINGS_META.id) return SAVINGS_META
   const found =
     EXPENSE_CATEGORIES.find((c) => c.id === category) ||
-    INCOME_SOURCES.find((c) => c.id === category)
+    INCOME_SOURCES.find((c) => c.id === category) ||
+    SAVINGS_CATEGORIES.find((c) => c.id === category)
   return found ?? EXPENSE_CATEGORIES[EXPENSE_CATEGORIES.length - 1]
 }

@@ -1,11 +1,17 @@
 import { X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { EXPENSE_CATEGORIES, INCOME_SOURCES } from '../data/categories'
+import {
+  EXPENSE_CATEGORIES,
+  INCOME_SOURCES,
+  isExcludedFromLeftover,
+  SAVINGS_CATEGORIES,
+} from '../data/categories'
 import { getShortName } from '../lib/firebase'
 import type {
   CategoryOrSource,
   ExpenseCategory,
   IncomeSource,
+  SavingsCategory,
   Transaction,
   TransactionType,
 } from '../types'
@@ -38,7 +44,8 @@ export function EditTransactionModal({
       const valid = INCOME_SOURCES.some((c) => c.id === category)
       if (!valid) setCategory('Paycheck' as IncomeSource)
     } else {
-      setCategory('Savings')
+      const valid = SAVINGS_CATEGORIES.some((c) => c.id === category)
+      if (!valid) setCategory('Vacation' as SavingsCategory)
     }
   }
 
@@ -52,13 +59,18 @@ export function EditTransactionModal({
       ...transaction,
       type,
       amount: Math.round(parsedAmount * 100) / 100,
-      category: type === 'savings' ? 'Savings' : category,
+      category,
       note: note.trim(),
       date,
     })
   }
 
-  const options = type === 'expense' ? EXPENSE_CATEGORIES : INCOME_SOURCES
+  const options =
+    type === 'expense'
+      ? EXPENSE_CATEGORIES
+      : type === 'income'
+        ? INCOME_SOURCES
+        : SAVINGS_CATEGORIES
 
   return (
     <div
@@ -145,35 +157,44 @@ export function EditTransactionModal({
             />
           </div>
 
-          {/* Category / Source Pills (for Expense and Income) */}
-          {type !== 'savings' && (
-            <div>
-              <span className="mb-2 block text-xs font-medium text-slate-500 dark:text-slate-400">
-                {type === 'expense' ? 'Category' : 'Source'}
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {options.map((opt) => {
-                  const selected = category === opt.id
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setCategory(opt.id as CategoryOrSource)}
-                      className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                        selected
-                          ? type === 'income'
-                            ? 'border-emerald-500 bg-emerald-500 text-white'
+          {/* Category / Source Pills */}
+          <div>
+            <span className="mb-2 block text-xs font-medium text-slate-500 dark:text-slate-400">
+              {type === 'expense'
+                ? 'Category'
+                : type === 'income'
+                  ? 'Source'
+                  : 'Savings Category'}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {options.map((opt) => {
+                const selected = category === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setCategory(opt.id as CategoryOrSource)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      selected
+                        ? type === 'income'
+                          ? 'border-emerald-500 bg-emerald-500 text-white'
+                          : type === 'savings'
+                            ? 'border-violet-500 bg-violet-500 text-white'
                             : 'border-indigo-500 bg-indigo-600 text-white dark:bg-indigo-500'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  )
-                })}
-              </div>
+                        : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
             </div>
-          )}
+            {type === 'savings' && isExcludedFromLeftover(category) && (
+              <p className="mt-2 text-[11px] text-amber-600 dark:text-amber-400">
+                Included in Savings, excluded from Leftover calculations.
+              </p>
+            )}
+          </div>
 
           {/* Note */}
           <div>

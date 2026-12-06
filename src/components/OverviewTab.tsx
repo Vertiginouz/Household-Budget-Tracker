@@ -5,7 +5,12 @@ import {
   PiggyBank,
   Users,
 } from 'lucide-react'
-import { EXPENSE_CATEGORIES } from '../data/categories'
+import {
+  EXPENSE_CATEGORIES,
+  isExcludedFromLeftover,
+  SAVINGS_CATEGORIES,
+  SAVINGS_META,
+} from '../data/categories'
 import { ALLOWED_EMAILS, getShortName } from '../lib/firebase'
 import type { HouseholdUser, Transaction } from '../types'
 import { formatCurrency, getMonthKey } from '../utils/format'
@@ -40,7 +45,14 @@ export function OverviewTab({
     .filter((t) => t.type === 'savings')
     .reduce((sum, t) => sum + t.amount, 0)
 
-  const leftover = totalIncome - totalExpenses - totalSavings
+  const excludedSavings = monthTx
+    .filter(
+      (t) => t.type === 'savings' && isExcludedFromLeftover(t.category)
+    )
+    .reduce((sum, t) => sum + t.amount, 0)
+
+  const leftoverSavings = totalSavings - excludedSavings
+  const leftover = totalIncome - totalExpenses - leftoverSavings
   const isPositive = leftover >= 0
   const leftoverRate =
     totalIncome > 0 ? Math.round((leftover / totalIncome) * 100) : 0
@@ -69,6 +81,31 @@ export function OverviewTab({
     leftover !== 0 ? 8 : 0,
     Math.round((Math.abs(leftover) / maxVal) * 100)
   )
+
+  // Per-category segments for Expenses & Savings stacked bars (largest at bottom)
+  const expenseSegments = EXPENSE_CATEGORIES.map((meta) => ({
+    meta,
+    amount: monthTx
+      .filter((t) => t.type === 'expense' && t.category === meta.id)
+      .reduce((sum, t) => sum + t.amount, 0),
+  }))
+    .filter((s) => s.amount > 0)
+    .sort((a, b) => b.amount - a.amount)
+
+  const allSavingsMetas = [...SAVINGS_CATEGORIES, SAVINGS_META]
+  const savingsSegments = allSavingsMetas
+    .map((meta) => ({
+      meta,
+      excluded: isExcludedFromLeftover(meta.id),
+      amount: monthTx
+        .filter((t) => t.type === 'savings' && t.category === meta.id)
+        .reduce((sum, t) => sum + t.amount, 0),
+    }))
+    .filter((s) => s.amount > 0)
+    .sort((a, b) => b.amount - a.amount)
+
+  const preTaxSavingsSegments = savingsSegments.filter((s) => s.excluded)
+  const normalSavingsSegments = savingsSegments.filter((s) => !s.excluded)
 
   // Resolve real display names for the two household members
   const member1Email = ALLOWED_EMAILS[0]
@@ -177,7 +214,9 @@ export function OverviewTab({
                 {formatCurrency(Math.abs(leftover))}
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
-                Income − Expenses − Savings
+                {excludedSavings > 0
+                  ? `Income − Expenses − Savings (excl. ${formatCurrency(excludedSavings)} pre-tax)`
+                  : 'Income − Expenses − Savings'}
               </p>
             </div>
             {totalIncome > 0 && (
@@ -237,9 +276,23 @@ export function OverviewTab({
                 </span>
                 <span>Savings</span>
               </div>
-              <p className="mt-2 text-lg font-bold tracking-tight text-violet-600 tabular-nums dark:text-violet-400">
-                {formatCurrency(totalSavings)}
-              </p>
+              {excludedSavings > 0 ? (
+                <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
+                  <span className="text-lg font-bold tracking-tight text-violet-600 dark:text-violet-400">
+                    {formatCurrency(leftoverSavings)}
+                  </span>
+                  <span
+                    title="Pre-tax retirement (excluded from Leftover)"
+                    className="text-xs font-semibold text-violet-600/55 dark:text-violet-400/55"
+                  >
+                    + {formatCurrency(excludedSavings)} pre-tax
+                  </span>
+                </div>
+              ) : (
+                <p className="mt-2 text-lg font-bold tracking-tight text-violet-600 tabular-nums dark:text-violet-400">
+                  {formatCurrency(totalSavings)}
+                </p>
+              )}
             </div>
 
             <div
@@ -299,32 +352,108 @@ export function OverviewTab({
                 </span>
               </div>
 
-              {/* Expenses Bar */}
+              {/* Expenses Bar (segmented by expense category) */}
               <div className="flex flex-col items-center">
                 <span className="mb-2 text-[11px] font-semibold text-slate-700 tabular-nums sm:text-xs dark:text-slate-200">
                   {formatCurrency(totalExpenses, true)}
                 </span>
                 <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
-                  <div
-                    style={{ height: `${expensesBarPct}%` }}
-                    className="w-full rounded-xl bg-indigo-500 transition-all duration-500 ease-out dark:bg-indigo-400"
-                  />
+                  {totalExpenses > 0 && (
+                    <div
+                      id="expenses-bar-segmented"
+                      style={{ height: `${expensesBarPct}%` }}
+                      className="flex w-full flex-col-reverse gap-px overflow-hidden rounded-xl transition-all duration-500 ease-out"
+                    >
+                      {expenseSegments.map((seg) => (
+                        <div
+                          key={seg.meta.id}
+                          title={`${seg.meta.label}: ${formatCurrency(seg.amount)}`}
+                          style={{
+                            flexGrow: seg.amount,
+                            backgroundColor: seg.meta.color,
+                          }}
+                          className="min-h-[4px] w-full basis-0 transition-all duration-500 ease-out"
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
                   Expenses
                 </span>
               </div>
 
-              {/* Savings Bar */}
+              {/* Savings Bar (segmented by savings category; pre-tax retirement transparent on top) */}
               <div className="flex flex-col items-center">
-                <span className="mb-2 text-[11px] font-semibold text-violet-600 tabular-nums sm:text-xs dark:text-violet-400">
-                  {formatCurrency(totalSavings, true)}
-                </span>
+                {excludedSavings > 0 ? (
+                  <span className="mb-2 flex flex-wrap items-baseline justify-center gap-x-1 text-center text-[11px] font-semibold tabular-nums sm:text-xs">
+                    <span className="text-violet-600 dark:text-violet-400">
+                      {formatCurrency(leftoverSavings, true)}
+                    </span>
+                    <span
+                      title="Pre-tax retirement (excluded from Leftover)"
+                      className="text-[10px] text-violet-600/55 sm:text-[11px] dark:text-violet-400/55"
+                    >
+                      +{formatCurrency(excludedSavings, true)}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="mb-2 text-[11px] font-semibold text-violet-600 tabular-nums sm:text-xs dark:text-violet-400">
+                    {formatCurrency(totalSavings, true)}
+                  </span>
+                )}
                 <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
-                  <div
-                    style={{ height: `${savingsBarPct}%` }}
-                    className="w-full rounded-xl bg-violet-500 transition-all duration-500 ease-out dark:bg-violet-400"
-                  />
+                  {totalSavings > 0 && (
+                    <div
+                      id="savings-bar-segmented"
+                      style={{ height: `${savingsBarPct}%` }}
+                      className="flex w-full flex-col transition-all duration-500 ease-out"
+                    >
+                      {preTaxSavingsSegments.map((seg, idx) => (
+                        <div
+                          key={seg.meta.id}
+                          id="savings-bar-pretax"
+                          title={`${seg.meta.label}: ${formatCurrency(seg.amount)} (excluded from Leftover)`}
+                          style={{
+                            flexGrow: seg.amount,
+                            backgroundColor: `${seg.meta.color}2E`,
+                            borderColor: `${seg.meta.color}BF`,
+                          }}
+                          className={`min-h-[6px] w-full basis-0 border border-dashed transition-all duration-500 ease-out ${
+                            idx === 0 && normalSavingsSegments.length > 0
+                              ? 'rounded-t-xl border-b-0'
+                              : idx === 0 &&
+                                  preTaxSavingsSegments.length === 1
+                                ? 'rounded-xl'
+                                : ''
+                          }`}
+                        />
+                      ))}
+                      {normalSavingsSegments.length > 0 && (
+                        <div
+                          id="savings-bar-normal"
+                          style={{ flexGrow: leftoverSavings }}
+                          className={`flex min-h-[6px] w-full basis-0 flex-col-reverse gap-px overflow-hidden transition-all duration-500 ease-out ${
+                            preTaxSavingsSegments.length > 0
+                              ? 'rounded-b-xl'
+                              : 'rounded-xl'
+                          }`}
+                        >
+                          {normalSavingsSegments.map((seg) => (
+                            <div
+                              key={seg.meta.id}
+                              title={`${seg.meta.label}: ${formatCurrency(seg.amount)}`}
+                              style={{
+                                flexGrow: seg.amount,
+                                backgroundColor: seg.meta.color,
+                              }}
+                              className="min-h-[4px] w-full basis-0 transition-all duration-500 ease-out"
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
                   Savings
@@ -358,6 +487,84 @@ export function OverviewTab({
                 </span>
               </div>
             </div>
+
+            {/* Category Breakdown Legend for Expenses & Savings Bars */}
+            {(expenseSegments.length > 0 || savingsSegments.length > 0) && (
+              <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3.5 dark:border-slate-700/60">
+                {expenseSegments.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">
+                      Expenses:
+                    </span>
+                    {expenseSegments.map((seg) => (
+                      <span
+                        key={seg.meta.id}
+                        className="flex items-center gap-1.5 text-slate-600 tabular-nums dark:text-slate-300"
+                      >
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-xs"
+                          style={{ backgroundColor: seg.meta.color }}
+                        />
+                        <span>
+                          {seg.meta.label}{' '}
+                          <span className="text-slate-400 dark:text-slate-500">
+                            {formatCurrency(seg.amount, true)}
+                          </span>
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {savingsSegments.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]">
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">
+                      Savings:
+                    </span>
+                    {savingsSegments.map((seg) => (
+                      <span
+                        key={seg.meta.id}
+                        className="flex items-center gap-1.5 text-slate-600 tabular-nums dark:text-slate-300"
+                      >
+                        {seg.excluded ? (
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-xs border border-dashed"
+                            style={{
+                              backgroundColor: `${seg.meta.color}2E`,
+                              borderColor: `${seg.meta.color}BF`,
+                            }}
+                          />
+                        ) : (
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-xs"
+                            style={{ backgroundColor: seg.meta.color }}
+                          />
+                        )}
+                        <span>
+                          {seg.meta.label}{' '}
+                          <span className="text-slate-400 dark:text-slate-500">
+                            {formatCurrency(seg.amount, true)}
+                          </span>
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {excludedSavings > 0 && (
+              <div
+                id="savings-pretax-note"
+                className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 dark:border-amber-400/20 dark:bg-amber-400/8"
+              >
+                <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                  The transparent pre-tax retirement segment does not factor
+                  into Leftover since it is pre-tax money already taken out of
+                  your take-home paycheck.
+                </p>
+              </div>
+            )}
           </div>
         </section>
 
