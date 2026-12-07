@@ -93,6 +93,14 @@ export const EXPENSE_CATEGORIES: CategoryMeta<ExpenseCategory>[] = [
     textClass: 'text-orange-600 dark:text-orange-400',
   },
   {
+    id: 'Travel',
+    label: 'Travel',
+    icon: Plane,
+    color: '#8B5CF6',
+    softBg: 'bg-violet-500/12 dark:bg-violet-500/15',
+    textClass: 'text-violet-600 dark:text-violet-400',
+  },
+  {
     id: 'Other',
     label: 'Other',
     icon: MoreHorizontal,
