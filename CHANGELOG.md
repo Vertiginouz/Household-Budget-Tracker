@@ -2,6 +2,9 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v1.4] - 2026-12-08
+- Added recurring expenses, income, and savings with flexible schedules, duplicate-proof automatic logging, and a Recurring rules manager
+
 ## [v1.3] - 2026-12-08
 - Added version numbers, detection of new app versions, and changelog notes
 

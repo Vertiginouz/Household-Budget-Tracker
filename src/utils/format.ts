@@ -1,3 +1,20 @@
+import { addDaysISO, isValidISODate } from './recurring'
+
+interface MockDateWindow {
+  __HEARTH_MOCK_MODE__?: boolean
+  __HEARTH_MOCK_TODAY__?: string
+}
+
+const hasFirebaseEnv =
+  typeof import.meta !== 'undefined' &&
+  typeof import.meta.env !== 'undefined' &&
+  Boolean(
+    import.meta.env.VITE_FIREBASE_API_KEY &&
+      import.meta.env.VITE_FIREBASE_AUTH_DOMAIN &&
+      import.meta.env.VITE_FIREBASE_PROJECT_ID &&
+      import.meta.env.VITE_FIREBASE_APP_ID
+  )
+
 const currencyFormatter = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -19,6 +36,16 @@ export function formatCurrency(amount: number, compact = false): string {
 }
 
 export function getTodayISO(): string {
+  if (!hasFirebaseEnv && typeof window !== 'undefined') {
+    const mockWin = window as unknown as MockDateWindow
+    if (
+      mockWin.__HEARTH_MOCK_MODE__ === true &&
+      typeof mockWin.__HEARTH_MOCK_TODAY__ === 'string' &&
+      isValidISODate(mockWin.__HEARTH_MOCK_TODAY__)
+    ) {
+      return mockWin.__HEARTH_MOCK_TODAY__
+    }
+  }
   const now = new Date()
   const y = now.getFullYear()
   const m = String(now.getMonth() + 1).padStart(2, '0')
@@ -27,10 +54,7 @@ export function getTodayISO(): string {
 }
 
 export function getCurrentMonthKey(): string {
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  return `${y}-${m}`
+  return getTodayISO().slice(0, 7)
 }
 
 export function getMonthKey(dateISO: string): string {
@@ -55,9 +79,7 @@ export function formatDateGroupHeader(dateISO: string): string {
   const today = getTodayISO()
   if (dateISO === today) return 'Today'
 
-  const now = new Date()
-  const yesterdayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
-  const yISO = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`
+  const yISO = addDaysISO(today, -1)
   if (dateISO === yISO) return 'Yesterday'
 
   const [y, m, d] = dateISO.split('-').map(Number)
@@ -75,5 +97,16 @@ export function formatShortDate(dateISO: string): string {
   return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
+  })
+}
+
+export function formatFullDate(dateISO: string): string {
+  if (!isValidISODate(dateISO)) return dateISO
+  const [y, m, d] = dateISO.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
   })
 }

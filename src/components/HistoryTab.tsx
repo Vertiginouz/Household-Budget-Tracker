@@ -1,4 +1,4 @@
-import { Pencil, Search, Trash2, X } from 'lucide-react'
+import { Pencil, Repeat, Search, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { getCategoryMeta, isExcludedFromLeftover } from '../data/categories'
 import { getMemberTone, getShortName } from '../lib/firebase'
@@ -161,10 +161,17 @@ export function HistoryTab({
                       const Icon = meta.icon
                       const isIncome = tx.type === 'income'
                       const isSavings = tx.type === 'savings'
+                      const isRecurring = Boolean(
+                        tx.isRecurring ||
+                          tx.recurringRuleId ||
+                          tx.id.startsWith('recurring_')
+                      )
 
                       return (
                         <div
                           key={tx.id}
+                          data-testid="history-tx-row"
+                          data-tx-id={tx.id}
                           className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                         >
                           <div className="flex min-w-0 items-center gap-3">
@@ -175,9 +182,24 @@ export function HistoryTab({
                             </div>
 
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">
-                                {tx.note || tx.category}
-                              </p>
+                              <div className="flex items-center gap-1.5">
+                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">
+                                  {tx.note || tx.category}
+                                </p>
+                                {isRecurring && (
+                                  <span
+                                    data-testid="recurring-entry-icon"
+                                    title="Auto-generated recurring entry"
+                                    aria-label="Recurring entry"
+                                    className="inline-flex shrink-0 items-center text-indigo-500/80 dark:text-indigo-400/80"
+                                  >
+                                    <Repeat
+                                      className="h-3.5 w-3.5"
+                                      strokeWidth={2.2}
+                                    />
+                                  </span>
+                                )}
+                              </div>
                               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                                 <span className="text-xs text-slate-500 dark:text-slate-400">
                                   {tx.category}

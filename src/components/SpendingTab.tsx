@@ -1,4 +1,4 @@
-import { Check, ChevronDown, SlidersHorizontal, X } from 'lucide-react'
+import { Check, ChevronDown, Repeat, SlidersHorizontal, X } from 'lucide-react'
 import { useState } from 'react'
 import { EXPENSE_CATEGORIES } from '../data/categories'
 import { getMemberTone, getShortName } from '../lib/firebase'
@@ -407,37 +407,52 @@ export function SpendingTab({
                       </p>
                     ) : (
                       <ul className="divide-y divide-slate-200/70 dark:divide-slate-800">
-                        {items.map((tx) => (
-                          <li
-                            key={tx.id}
-                            className="flex items-center justify-between gap-3 py-2.5 first:pt-0.5 last:pb-0.5"
-                          >
-                            <div className="min-w-0">
-                              <p className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-100">
-                                {tx.note || tx.category}
-                              </p>
-                              <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                                <span>{formatShortDate(tx.date)}</span>
-                                <span
-                                  className={`rounded-full px-1.5 py-0.25 text-[10px] font-semibold ${
-                                    getMemberTone(tx.loggedByEmail) ===
-                                    'primary'
-                                      ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
-                                      : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
-                                  }`}
-                                >
-                                  {getShortName(
-                                    tx.loggedByName,
-                                    tx.loggedByEmail
+                        {items.map((tx) => {
+                          const isRecurring = Boolean(
+                            tx.isRecurring ||
+                              tx.recurringRuleId ||
+                              tx.id.startsWith('recurring_')
+                          )
+                          return (
+                            <li
+                              key={tx.id}
+                              className="flex items-center justify-between gap-3 py-2.5 first:pt-0.5 last:pb-0.5"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <p className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-100">
+                                    {tx.note || tx.category}
+                                  </p>
+                                  {isRecurring && (
+                                    <Repeat
+                                      className="h-3 w-3 shrink-0 text-indigo-500/80 dark:text-indigo-400/80"
+                                      aria-label="Recurring entry"
+                                    />
                                   )}
-                                </span>
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                                  <span>{formatShortDate(tx.date)}</span>
+                                  <span
+                                    className={`rounded-full px-1.5 py-0.25 text-[10px] font-semibold ${
+                                      getMemberTone(tx.loggedByEmail) ===
+                                      'primary'
+                                        ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
+                                        : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
+                                    }`}
+                                  >
+                                    {getShortName(
+                                      tx.loggedByName,
+                                      tx.loggedByEmail
+                                    )}
+                                  </span>
+                                </div>
                               </div>
-                            </div>
-                            <span className="shrink-0 text-[13px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-                              {formatCurrency(tx.amount)}
-                            </span>
-                          </li>
-                        ))}
+                              <span className="shrink-0 text-[13px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                {formatCurrency(tx.amount)}
+                              </span>
+                            </li>
+                          )
+                        })}
                       </ul>
                     )}
                   </div>

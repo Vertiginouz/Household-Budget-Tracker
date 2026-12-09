@@ -45,6 +45,8 @@ export interface HouseholdUser {
   photoURL: string | null
 }
 
+export type RecurringFrequency = 'weekly' | 'biweekly' | 'monthly' | 'yearly'
+
 export interface Transaction {
   id: string
   type: TransactionType
@@ -55,10 +57,30 @@ export interface Transaction {
   loggedByName: string
   loggedByEmail: string
   createdAt: number
+  recurringRuleId?: string
+  isRecurring?: boolean
+}
+
+export interface RecurringRule {
+  id: string
+  type: TransactionType
+  amount: number
+  category: CategoryOrSource
+  note: string
+  frequency: RecurringFrequency
+  dayOfMonth?: number | null // 1-31 when frequency === 'monthly'
+  startDate: string // YYYY-MM-DD
+  endDate?: string | null // YYYY-MM-DD
+  paused: boolean
+  lastGeneratedDate?: string | null // YYYY-MM-DD
+  createdByName: string
+  createdByEmail: string
+  createdAt: number
+  updatedAt?: number
 }
 
 export type CategoryLimits = Partial<Record<ExpenseCategory, number>>
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 
-export type TabId = 'log' | 'overview' | 'spending' | 'history'
+export type TabId = 'log' | 'overview' | 'spending' | 'recurring' | 'history'

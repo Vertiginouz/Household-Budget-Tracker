@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Repeat, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import {
   EXPENSE_CATEGORIES,
@@ -34,6 +34,11 @@ export function EditTransactionModal({
   )
   const [note, setNote] = useState(transaction.note)
   const [date, setDate] = useState(transaction.date)
+  const isAutoRecurring = Boolean(
+    transaction.isRecurring ||
+      transaction.recurringRuleId ||
+      transaction.id.startsWith('recurring_')
+  )
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType)
@@ -100,6 +105,12 @@ export function EditTransactionModal({
               )}{' '}
               ({transaction.loggedByEmail})
             </p>
+            {isAutoRecurring && (
+              <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-indigo-500/12 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
+                <Repeat className="h-2.5 w-2.5" />
+                <span>Recurring entry · edits apply only to this entry</span>
+              </p>
+            )}
           </div>
           <button
             type="button"

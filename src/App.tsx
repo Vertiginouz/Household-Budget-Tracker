@@ -14,14 +14,16 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AuthGate } from './components/AuthGate'
 import { BottomNav } from './components/BottomNav'
+import { EditRecurringModal } from './components/EditRecurringModal'
 import { EditTransactionModal } from './components/EditTransactionModal'
 import { Header } from './components/Header'
 import { HistoryTab } from './components/HistoryTab'
 import { LogTab } from './components/LogTab'
 import { OverviewTab } from './components/OverviewTab'
+import { RecurringTab } from './components/RecurringTab'
 import { SpendingTab } from './components/SpendingTab'
 import { UpdateBanner } from './components/UpdateBanner'
 import { WhatsNewModal } from './components/WhatsNewModal'
@@ -34,37 +36,109 @@ import {
   isAllowedEmail,
   isFirebaseConfigured,
 } from './lib/firebase'
+import {
+  getMockUser,
+  isMockModeActive,
+  mockStore,
+} from './lib/mockStore'
 import type {
   CategoryLimits,
   ExpenseCategory,
   HouseholdUser,
+  RecurringFrequency,
+  RecurringRule,
   TabId,
   Transaction,
+  TransactionType,
 } from './types'
-import { getCurrentMonthKey } from './utils/format'
+import { getCurrentMonthKey, getTodayISO } from './utils/format'
+import {
+  generateRuleId,
+  getNextDueDate,
+  getResumeLastGeneratedDate,
+  planRecurringSync,
+  RECURRING_RULE_DOC_PREFIX,
+} from './utils/recurring'
+
+function toFirestoreTransactionPayload(tx: Omit<Transaction, 'id'>) {
+  const payload: Record<string, unknown> = {
+    type: tx.type,
+    amount: tx.amount,
+    category: tx.category,
+    note: tx.note,
+    date: tx.date,
+    loggedByName: tx.loggedByName,
+    loggedByEmail: tx.loggedByEmail,
+    createdAt: tx.createdAt,
+  }
+  if (tx.recurringRuleId) {
+    payload.recurringRuleId = tx.recurringRuleId
+  }
+  if (tx.isRecurring) {
+    payload.isRecurring = true
+  }
+  return payload
+}
+
+function toFirestoreRulePayload(rule: RecurringRule) {
+  return {
+    docType: 'recurringRule',
+    id: rule.id,
+    type: rule.type,
+    amount: rule.amount,
+    category: rule.category,
+    note: rule.note,
+    frequency: rule.frequency,
+    dayOfMonth:
+      rule.frequency === 'monthly' ? (rule.dayOfMonth ?? null) : null,
+    startDate: rule.startDate,
+    endDate: rule.endDate || null,
+    paused: rule.paused,
+    lastGeneratedDate: rule.lastGeneratedDate ?? null,
+    createdByName: rule.createdByName,
+    createdByEmail: rule.createdByEmail,
+    createdAt: rule.createdAt,
+    updatedAt: rule.updatedAt ?? rule.createdAt,
+  }
+}
 
 export function App() {
+  const mockActive = isMockModeActive()
   const { theme, setTheme } = useTheme()
   const appUpdate = useAppUpdate()
   const [activeTab, setActiveTab] = useState<TabId>('log')
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey)
 
   // Auth state
-  const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured)
-  const [user, setUser] = useState<HouseholdUser | null>(null)
+  const [authLoading, setAuthLoading] = useState<boolean>(
+    isFirebaseConfigured && !mockActive
+  )
+  const [user, setUser] = useState<HouseholdUser | null>(() =>
+    mockActive ? getMockUser() : null
+  )
   const [unauthorizedEmail, setUnauthorizedEmail] = useState<string | null>(
     null
   )
 
   // Firestore real-time state
   const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([])
   const [categoryLimits, setCategoryLimits] = useState<CategoryLimits>(
     DEFAULT_CATEGORY_LIMITS
   )
+  const [txLoaded, setTxLoaded] = useState<boolean>(false)
+  const [rulesLoaded, setRulesLoaded] = useState<boolean>(false)
+  const [syncTick, setSyncTick] = useState<number>(0)
+
   const [editingTx, setEditingTx] = useState<Transaction | null>(null)
+  const [editingRule, setEditingRule] = useState<RecurringRule | null>(null)
+  const [openLogAsRecurring, setOpenLogAsRecurring] = useState<boolean>(false)
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   )
+
+  const syncedTxIdsRef = useRef<Set<string>>(new Set())
+  const syncedRuleDatesRef = useRef<Map<string, string>>(new Map())
 
   // Track browser online/offline state for subtle UI indicator
   useEffect(() => {
@@ -78,9 +152,23 @@ export function App() {
     }
   }, [])
 
-  // Subscribe to Firebase Authentication
+  // Re-check recurring schedules when app returns to foreground (e.g., new day)
   useEffect(() => {
-    if (!auth) return
+    const bump = () => setSyncTick((n) => n + 1)
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') bump()
+    }
+    document.addEventListener('visibilitychange', handleVisibility)
+    window.addEventListener('focus', bump)
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility)
+      window.removeEventListener('focus', bump)
+    }
+  }, [])
+
+  // Subscribe to Firebase Authentication (skipped in strict QA mock mode)
+  useEffect(() => {
+    if (mockActive || !auth) return
 
     // Complete any mobile redirect sign-in silently
     getRedirectResult(auth).catch(() => {
@@ -91,6 +179,11 @@ export function App() {
       if (!fbUser) {
         setUser(null)
         setTransactions([])
+        setRecurringRules([])
+        setTxLoaded(false)
+        setRulesLoaded(false)
+        syncedTxIdsRef.current.clear()
+        syncedRuleDatesRef.current.clear()
         setUnauthorizedEmail(null)
         setAuthLoading(false)
         return
@@ -100,6 +193,11 @@ export function App() {
       if (!isAllowedEmail(email)) {
         setUser(null)
         setTransactions([])
+        setRecurringRules([])
+        setTxLoaded(false)
+        setRulesLoaded(false)
+        syncedTxIdsRef.current.clear()
+        syncedRuleDatesRef.current.clear()
         setUnauthorizedEmail(email || 'Unknown account')
         setAuthLoading(false)
         return
@@ -116,11 +214,24 @@ export function App() {
     })
 
     return unsubscribe
-  }, [])
+  }, [mockActive])
 
-  // Subscribe to Cloud Firestore (Transactions + Budget Targets) in real time
+  // Subscribe to in-memory mock store when strictly enabled for QA
   useEffect(() => {
-    if (!db || !user) return
+    if (!mockActive) return
+    const unsubscribe = mockStore.subscribe((snap) => {
+      setTransactions(snap.transactions)
+      setRecurringRules(snap.recurringRules)
+      setCategoryLimits(snap.categoryLimits)
+      setTxLoaded(true)
+      setRulesLoaded(true)
+    })
+    return unsubscribe
+  }, [mockActive])
+
+  // Subscribe to Cloud Firestore (Transactions + Settings + Recurring Rules) in real time
+  useEffect(() => {
+    if (mockActive || !db || !user) return
 
     const txQuery = query(
       collection(db, 'transactions'),
@@ -129,12 +240,20 @@ export function App() {
     const unsubTx = onSnapshot(txQuery, (snapshot) => {
       const next: Transaction[] = snapshot.docs.map((docSnap) => {
         const data = docSnap.data()
-        const type =
+        const type: TransactionType =
           data.type === 'income'
             ? 'income'
             : data.type === 'savings'
               ? 'savings'
               : 'expense'
+        const recurringRuleId =
+          typeof data.recurringRuleId === 'string' && data.recurringRuleId
+            ? data.recurringRuleId
+            : undefined
+        const isRecurring =
+          Boolean(data.isRecurring) ||
+          Boolean(recurringRuleId) ||
+          docSnap.id.startsWith(RECURRING_RULE_DOC_PREFIX)
         return {
           id: docSnap.id,
           type,
@@ -145,56 +264,320 @@ export function App() {
           loggedByName: String(data.loggedByName ?? 'Member'),
           loggedByEmail: String(data.loggedByEmail ?? ''),
           createdAt: Number(data.createdAt) || 0,
+          ...(recurringRuleId ? { recurringRuleId } : {}),
+          ...(isRecurring ? { isRecurring: true } : {}),
         }
       })
       setTransactions(next)
+      setTxLoaded(true)
     })
 
-    const budgetsRef = doc(db, 'settings', 'budgets')
-    const unsubBudgets = onSnapshot(budgetsRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data()
-        if (data.limits && typeof data.limits === 'object') {
-          setCategoryLimits(data.limits as CategoryLimits)
+    const unsubSettings = onSnapshot(
+      collection(db, 'settings'),
+      (snapshot) => {
+        let nextLimits: CategoryLimits = DEFAULT_CATEGORY_LIMITS
+        const nextRules: RecurringRule[] = []
+
+        for (const docSnap of snapshot.docs) {
+          const data = docSnap.data()
+          if (docSnap.id === 'budgets') {
+            if (data.limits && typeof data.limits === 'object') {
+              nextLimits = data.limits as CategoryLimits
+            }
+            continue
+          }
+
+          if (
+            docSnap.id.startsWith(RECURRING_RULE_DOC_PREFIX) ||
+            data.docType === 'recurringRule'
+          ) {
+            const ruleId =
+              typeof data.id === 'string' && data.id
+                ? data.id
+                : docSnap.id.slice(RECURRING_RULE_DOC_PREFIX.length)
+            const ruleType: TransactionType =
+              data.type === 'income'
+                ? 'income'
+                : data.type === 'savings'
+                  ? 'savings'
+                  : 'expense'
+            const freq: RecurringFrequency =
+              data.frequency === 'weekly' ||
+              data.frequency === 'biweekly' ||
+              data.frequency === 'monthly' ||
+              data.frequency === 'yearly'
+                ? data.frequency
+                : 'monthly'
+            nextRules.push({
+              id: ruleId,
+              type: ruleType,
+              amount: Number(data.amount) || 0,
+              category: data.category ?? 'Other',
+              note: String(data.note ?? ''),
+              frequency: freq,
+              dayOfMonth:
+                typeof data.dayOfMonth === 'number' ? data.dayOfMonth : null,
+              startDate: String(data.startDate ?? ''),
+              endDate:
+                typeof data.endDate === 'string' && data.endDate
+                  ? data.endDate
+                  : null,
+              paused: Boolean(data.paused),
+              lastGeneratedDate:
+                typeof data.lastGeneratedDate === 'string' &&
+                data.lastGeneratedDate
+                  ? data.lastGeneratedDate
+                  : null,
+              createdByName: String(data.createdByName ?? 'Member'),
+              createdByEmail: String(data.createdByEmail ?? ''),
+              createdAt: Number(data.createdAt) || 0,
+              updatedAt:
+                typeof data.updatedAt === 'number'
+                  ? data.updatedAt
+                  : undefined,
+            })
+          }
         }
-      } else {
-        setCategoryLimits(DEFAULT_CATEGORY_LIMITS)
+
+        nextRules.sort((a, b) => b.createdAt - a.createdAt)
+        setCategoryLimits(nextLimits)
+        setRecurringRules(nextRules)
+        setRulesLoaded(true)
       }
-    })
+    )
 
     return () => {
       unsubTx()
-      unsubBudgets()
+      unsubSettings()
     }
-  }, [user])
+  }, [mockActive, user])
+
+  // Duplicate-proof recurring sync once transactions + rules are loaded
+  useEffect(() => {
+    if (!user || !txLoaded || !rulesLoaded) return
+    if (!mockActive && !db) return
+
+    const todayISO = getTodayISO()
+    const { transactionsToUpsert, ruleUpdates } = planRecurringSync(
+      recurringRules,
+      transactions,
+      todayISO
+    )
+
+    for (const tx of transactionsToUpsert) {
+      if (syncedTxIdsRef.current.has(tx.id)) continue
+      syncedTxIdsRef.current.add(tx.id)
+
+      if (mockActive) {
+        void mockStore.upsertTransactionWithId(tx)
+      } else if (db) {
+        const { id, ...rest } = tx
+        void setDoc(
+          doc(db, 'transactions', id),
+          toFirestoreTransactionPayload(rest)
+        )
+      }
+    }
+
+    for (const { ruleId, lastGeneratedDate } of ruleUpdates) {
+      const prevMarked = syncedRuleDatesRef.current.get(ruleId)
+      if (prevMarked === lastGeneratedDate) continue
+      syncedRuleDatesRef.current.set(ruleId, lastGeneratedDate)
+
+      if (mockActive) {
+        void mockStore.updateRecurringRuleFields(ruleId, {
+          lastGeneratedDate,
+        })
+      } else if (db) {
+        void updateDoc(
+          doc(db, 'settings', `${RECURRING_RULE_DOC_PREFIX}${ruleId}`),
+          { lastGeneratedDate }
+        )
+      }
+    }
+  }, [
+    user,
+    txLoaded,
+    rulesLoaded,
+    recurringRules,
+    transactions,
+    mockActive,
+    syncTick,
+  ])
 
   const handleAddTransaction = (
     newTx: Omit<Transaction, 'id' | 'createdAt'>
   ) => {
+    if (mockActive) {
+      void mockStore.addTransaction(newTx)
+      return
+    }
     if (!db) return
-    void addDoc(collection(db, 'transactions'), {
-      ...newTx,
-      createdAt: Date.now(),
-    })
+    void addDoc(
+      collection(db, 'transactions'),
+      toFirestoreTransactionPayload({
+        ...newTx,
+        createdAt: Date.now(),
+      })
+    )
   }
 
   const handleUpdateTransaction = (updated: Transaction) => {
+    setEditingTx(null)
+    if (mockActive) {
+      void mockStore.updateTransaction(updated)
+      return
+    }
     if (!db) return
     const { id, ...fields } = updated
-    setEditingTx(null)
-    void updateDoc(doc(db, 'transactions', id), fields)
+    void updateDoc(
+      doc(db, 'transactions', id),
+      toFirestoreTransactionPayload(fields)
+    )
   }
 
   const handleDeleteTransaction = (id: string) => {
+    if (mockActive) {
+      void mockStore.deleteTransaction(id)
+      return
+    }
     if (!db) return
     void deleteDoc(doc(db, 'transactions', id))
+  }
+
+  const handleAddRecurringRule = (
+    ruleInput: Omit<
+      RecurringRule,
+      'id' | 'createdAt' | 'paused' | 'lastGeneratedDate'
+    >
+  ): { generatedCount: number; nextDueDate: string | null } => {
+    const todayISO = getTodayISO()
+    const now = Date.now()
+    const baseRule: RecurringRule = {
+      ...ruleInput,
+      id: generateRuleId(),
+      paused: false,
+      lastGeneratedDate: null,
+      createdAt: now,
+      updatedAt: now,
+    }
+
+    const plan = planRecurringSync([baseRule], transactions, todayISO)
+    const generatedCount = plan.transactionsToUpsert.length
+    const syncedLastDate = plan.ruleUpdates[0]?.lastGeneratedDate ?? null
+    const ruleToSave: RecurringRule = {
+      ...baseRule,
+      lastGeneratedDate: syncedLastDate,
+    }
+
+    for (const tx of plan.transactionsToUpsert) {
+      syncedTxIdsRef.current.add(tx.id)
+      if (mockActive) {
+        void mockStore.upsertTransactionWithId(tx)
+      } else if (db) {
+        const { id, ...rest } = tx
+        void setDoc(
+          doc(db, 'transactions', id),
+          toFirestoreTransactionPayload(rest)
+        )
+      }
+    }
+
+    if (syncedLastDate) {
+      syncedRuleDatesRef.current.set(ruleToSave.id, syncedLastDate)
+    }
+
+    if (mockActive) {
+      void mockStore.upsertRecurringRule(ruleToSave)
+    } else if (db) {
+      void setDoc(
+        doc(db, 'settings', `${RECURRING_RULE_DOC_PREFIX}${ruleToSave.id}`),
+        toFirestoreRulePayload(ruleToSave)
+      )
+    }
+
+    return {
+      generatedCount,
+      nextDueDate: getNextDueDate(ruleToSave, todayISO),
+    }
+  }
+
+  const handleTogglePauseRule = (rule: RecurringRule) => {
+    const todayISO = getTodayISO()
+    syncedRuleDatesRef.current.delete(rule.id)
+
+    const nextPaused = !rule.paused
+    const patch: Partial<RecurringRule> = {
+      paused: nextPaused,
+      updatedAt: Date.now(),
+      ...(nextPaused
+        ? {}
+        : { lastGeneratedDate: getResumeLastGeneratedDate(rule, todayISO) }),
+    }
+
+    if (mockActive) {
+      void mockStore.updateRecurringRuleFields(rule.id, patch)
+      return
+    }
+    if (!db) return
+    void updateDoc(
+      doc(db, 'settings', `${RECURRING_RULE_DOC_PREFIX}${rule.id}`),
+      patch
+    )
+  }
+
+  const handleUpdateRecurringRule = (updated: RecurringRule) => {
+    const todayISO = getTodayISO()
+    const prevRule = recurringRules.find((r) => r.id === updated.id)
+    syncedRuleDatesRef.current.delete(updated.id)
+
+    let nextLastGeneratedDate = updated.lastGeneratedDate ?? null
+    if (prevRule) {
+      if (prevRule.startDate !== updated.startDate) {
+        nextLastGeneratedDate = null
+      } else if (
+        prevRule.frequency !== updated.frequency ||
+        (prevRule.dayOfMonth ?? null) !== (updated.dayOfMonth ?? null)
+      ) {
+        nextLastGeneratedDate = getResumeLastGeneratedDate(prevRule, todayISO)
+      } else {
+        nextLastGeneratedDate = prevRule.lastGeneratedDate ?? null
+      }
+    }
+
+    const finalRule: RecurringRule = {
+      ...updated,
+      lastGeneratedDate: nextLastGeneratedDate,
+      updatedAt: Date.now(),
+    }
+
+    setEditingRule(null)
+
+    if (mockActive) {
+      void mockStore.upsertRecurringRule(finalRule)
+      return
+    }
+    if (!db) return
+    void setDoc(
+      doc(db, 'settings', `${RECURRING_RULE_DOC_PREFIX}${finalRule.id}`),
+      toFirestoreRulePayload(finalRule)
+    )
+  }
+
+  const handleDeleteRecurringRule = (ruleId: string) => {
+    syncedRuleDatesRef.current.delete(ruleId)
+    if (mockActive) {
+      void mockStore.deleteRecurringRule(ruleId)
+      return
+    }
+    if (!db) return
+    void deleteDoc(doc(db, 'settings', `${RECURRING_RULE_DOC_PREFIX}${ruleId}`))
   }
 
   const handleUpdateLimit = (
     category: ExpenseCategory,
     limit: number | undefined
   ) => {
-    if (!db) return
     const next: CategoryLimits = { ...categoryLimits }
     if (limit === undefined) {
       delete next[category]
@@ -202,7 +585,17 @@ export function App() {
       next[category] = limit
     }
     setCategoryLimits(next)
+    if (mockActive) {
+      void mockStore.updateCategoryLimits(next)
+      return
+    }
+    if (!db) return
     void setDoc(doc(db, 'settings', 'budgets'), { limits: next }, { merge: true })
+  }
+
+  const handleTabChange = (tab: TabId) => {
+    setOpenLogAsRecurring(false)
+    setActiveTab(tab)
   }
 
   const handleSignOut = () => {
@@ -244,7 +637,12 @@ export function App() {
   )
 
   // Show setup, loading, sign-in, or access-restricted gate when not authorized
-  if (!isFirebaseConfigured || authLoading || !user || unauthorizedEmail) {
+  if (
+    (!isFirebaseConfigured && !mockActive) ||
+    authLoading ||
+    !user ||
+    unauthorizedEmail
+  ) {
     return (
       <>
         {updateOverlay}
@@ -267,7 +665,7 @@ export function App() {
         theme={theme}
         onThemeChange={setTheme}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
         user={user}
         isOnline={isOnline}
         appVersion={appUpdate.currentVersion}
@@ -281,8 +679,11 @@ export function App() {
           <LogTab
             user={user}
             transactions={transactions}
+            recurringCount={recurringRules.length}
+            initialRecurring={openLogAsRecurring}
             onAddTransaction={handleAddTransaction}
-            onNavigate={setActiveTab}
+            onAddRecurringRule={handleAddRecurringRule}
+            onNavigate={handleTabChange}
           />
         )}
 
@@ -305,6 +706,19 @@ export function App() {
           />
         )}
 
+        {activeTab === 'recurring' && (
+          <RecurringTab
+            rules={recurringRules}
+            onTogglePause={handleTogglePauseRule}
+            onEdit={setEditingRule}
+            onDelete={handleDeleteRecurringRule}
+            onCreateNew={() => {
+              setOpenLogAsRecurring(true)
+              setActiveTab('log')
+            }}
+          />
+        )}
+
         {activeTab === 'history' && (
           <HistoryTab
             transactions={transactions}
@@ -314,13 +728,21 @@ export function App() {
         )}
       </main>
 
-      <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+      <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
 
       {editingTx && (
         <EditTransactionModal
           transaction={editingTx}
           onSave={handleUpdateTransaction}
           onClose={() => setEditingTx(null)}
+        />
+      )}
+
+      {editingRule && (
+        <EditRecurringModal
+          rule={editingRule}
+          onSave={handleUpdateRecurringRule}
+          onClose={() => setEditingRule(null)}
         />
       )}
     </div>

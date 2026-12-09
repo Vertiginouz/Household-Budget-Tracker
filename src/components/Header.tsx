@@ -6,6 +6,7 @@ import {
   Moon,
   PieChart,
   PlusCircle,
+  Repeat,
   Sun,
   Wallet,
   WifiOff,
@@ -37,6 +38,7 @@ const NAV_TABS: { id: TabId; label: string; icon: typeof PlusCircle }[] = [
   { id: 'log', label: 'Log', icon: PlusCircle },
   { id: 'overview', label: 'Overview', icon: BarChart3 },
   { id: 'spending', label: 'Spending', icon: PieChart },
+  { id: 'recurring', label: 'Recurring', icon: Repeat },
   { id: 'history', label: 'History', icon: Clock },
 ]
 
@@ -105,7 +107,7 @@ export function Header({
         {/* Inline Top Navigation for Foldable / Tablet / Desktop (md+) */}
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-1 rounded-full border border-slate-200 bg-slate-100/90 p-1 md:flex dark:border-slate-700/80 dark:bg-slate-800/90"
+          className="hidden items-center gap-0.5 rounded-full border border-slate-200 bg-slate-100/90 p-1 md:flex lg:gap-1 dark:border-slate-700/80 dark:bg-slate-800/90"
         >
           {NAV_TABS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id
@@ -116,7 +118,7 @@ export function Header({
                 id={`header-tab-${id}`}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onTabChange(id)}
-                className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-all duration-200 lg:gap-1.5 lg:px-3.5 cursor-pointer ${
                   active
                     ? 'bg-white text-indigo-600 shadow-xs dark:bg-slate-700 dark:text-indigo-300'
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'

@@ -3,7 +3,9 @@ import {
   Calendar,
   Check,
   FileText,
+  Repeat,
   UserCheck,
+  X,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -19,6 +21,8 @@ import type {
   ExpenseCategory,
   HouseholdUser,
   IncomeSource,
+  RecurringFrequency,
+  RecurringRule,
   SavingsCategory,
   TabId,
   Transaction,
@@ -32,18 +36,47 @@ import {
   getMonthKey,
   getTodayISO,
 } from '../utils/format'
+import {
+  formatDayOrdinal,
+  isValidISODate,
+  parseISODate,
+} from '../utils/recurring'
 
 interface LogTabProps {
   user: HouseholdUser
   transactions: Transaction[]
+  recurringCount: number
+  initialRecurring?: boolean
   onAddTransaction: (tx: Omit<Transaction, 'id' | 'createdAt'>) => void
+  onAddRecurringRule: (
+    rule: Omit<
+      RecurringRule,
+      'id' | 'createdAt' | 'paused' | 'lastGeneratedDate'
+    >
+  ) => { generatedCount: number; nextDueDate: string | null }
   onNavigate: (tab: TabId) => void
 }
+
+const FREQUENCY_OPTIONS: Array<{
+  id: RecurringFrequency
+  label: string
+  hint?: string
+}> = [
+  { id: 'weekly', label: 'Weekly' },
+  { id: 'biweekly', label: 'Bi-Weekly', hint: 'Every 2 weeks' },
+  { id: 'monthly', label: 'Monthly' },
+  { id: 'yearly', label: 'Yearly' },
+]
+
+const DAYS_OF_MONTH = Array.from({ length: 31 }, (_, i) => i + 1)
 
 export function LogTab({
   user,
   transactions,
+  recurringCount,
+  initialRecurring = false,
   onAddTransaction,
+  onAddRecurringRule,
   onNavigate,
 }: LogTabProps) {
   const [type, setType] = useState<TransactionType>('expense')
@@ -55,6 +88,17 @@ export function LogTab({
     useState<SavingsCategory>('Vacation')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(getTodayISO)
+
+  // Recurring controls
+  const [isRecurring, setIsRecurring] = useState(initialRecurring)
+  const [frequency, setFrequency] = useState<RecurringFrequency>('monthly')
+  const [startDate, setStartDate] = useState(getTodayISO)
+  const [dayOfMonth, setDayOfMonth] = useState<number>(() =>
+    parseISODate(getTodayISO()).day
+  )
+  const [dayCustomized, setDayCustomized] = useState(false)
+  const [endDate, setEndDate] = useState('')
+
   const [popup, setPopup] = useState<{
     message: string
     visible: boolean
@@ -71,42 +115,23 @@ export function LogTab({
 
   const parsedAmount = parseFloat(amountStr)
   const isValidAmount = !Number.isNaN(parsedAmount) && parsedAmount > 0
+  const isEndDateInvalid = Boolean(
+    isRecurring &&
+      endDate &&
+      isValidISODate(startDate) &&
+      endDate < startDate
+  )
+  const isValidSchedule =
+    !isRecurring ||
+    (isValidISODate(startDate) &&
+      (!endDate || (isValidISODate(endDate) && endDate >= startDate)))
+  const canSubmit = isValidAmount && isValidSchedule
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!isValidAmount) return
-
-    const category: CategoryOrSource =
-      type === 'expense'
-        ? expenseCategory
-        : type === 'income'
-          ? incomeSource
-          : savingsCategory
-
-    onAddTransaction({
-      type,
-      amount: Math.round(parsedAmount * 100) / 100,
-      category,
-      note: note.trim(),
-      date: date || getTodayISO(),
-      loggedByName: user.displayName || getShortName(user.displayName, user.email),
-      loggedByEmail: user.email.toLowerCase(),
-    })
-
-    const formatted = formatCurrency(parsedAmount)
-    const message =
-      type === 'income'
-        ? `Added +${formatted} (${category})`
-        : type === 'savings'
-          ? `Saved ${formatted} in ${category}`
-          : `Logged ${formatted} in ${category}`
-
+  const showToast = (message: string) => {
     if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current)
     if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current)
 
     setPopup({ message, visible: true })
-    setAmountStr('')
-    setNote('')
 
     fadeTimerRef.current = window.setTimeout(() => {
       setPopup((prev) => (prev ? { ...prev, visible: false } : null))
@@ -115,6 +140,104 @@ export function LogTab({
     clearTimerRef.current = window.setTimeout(() => {
       setPopup(null)
     }, 1300)
+  }
+
+  const handleToggleRecurring = () => {
+    const next = !isRecurring
+    setIsRecurring(next)
+    if (next) {
+      const baseDate = isValidISODate(date) ? date : getTodayISO()
+      setStartDate(baseDate)
+      if (!dayCustomized) {
+        setDayOfMonth(parseISODate(baseDate).day)
+      }
+    }
+  }
+
+  const handleStartDateChange = (nextStart: string) => {
+    setStartDate(nextStart)
+    if (!dayCustomized && isValidISODate(nextStart)) {
+      setDayOfMonth(parseISODate(nextStart).day)
+    }
+  }
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!canSubmit) return
+
+    const category: CategoryOrSource =
+      type === 'expense'
+        ? expenseCategory
+        : type === 'income'
+          ? incomeSource
+          : savingsCategory
+
+    const authorName =
+      user.displayName || getShortName(user.displayName, user.email)
+    const authorEmail = user.email.toLowerCase()
+    const roundedAmount = Math.round(parsedAmount * 100) / 100
+
+    if (isRecurring) {
+      const effectiveStart = isValidISODate(startDate)
+        ? startDate
+        : getTodayISO()
+      const { generatedCount, nextDueDate } = onAddRecurringRule({
+        type,
+        amount: roundedAmount,
+        category,
+        note: note.trim(),
+        frequency,
+        dayOfMonth: frequency === 'monthly' ? dayOfMonth : null,
+        startDate: effectiveStart,
+        endDate: endDate || null,
+        createdByName: authorName,
+        createdByEmail: authorEmail,
+      })
+
+      const formatted = formatCurrency(roundedAmount)
+      const label =
+        type === 'income'
+          ? 'recurring income'
+          : type === 'savings'
+            ? 'recurring savings'
+            : 'recurring expense'
+      const suffix =
+        generatedCount > 0
+          ? `${generatedCount} ${generatedCount === 1 ? 'entry' : 'entries'} logged`
+          : nextDueDate
+            ? `next ${formatShortDate(nextDueDate)}`
+            : category
+
+      showToast(`Saved ${formatted} ${label} · ${suffix}`)
+      setAmountStr('')
+      setNote('')
+      setEndDate('')
+      setIsRecurring(false)
+      setDayCustomized(false)
+      return
+    }
+
+    onAddTransaction({
+      type,
+      amount: roundedAmount,
+      category,
+      note: note.trim(),
+      date: date || getTodayISO(),
+      loggedByName: authorName,
+      loggedByEmail: authorEmail,
+    })
+
+    const formatted = formatCurrency(roundedAmount)
+    const message =
+      type === 'income'
+        ? `Added +${formatted} (${category})`
+        : type === 'savings'
+          ? `Saved ${formatted} in ${category}`
+          : `Logged ${formatted} in ${category}`
+
+    showToast(message)
+    setAmountStr('')
+    setNote('')
   }
 
   const activeItems =
@@ -333,7 +456,7 @@ export function LogTab({
             )}
           </div>
 
-          {/* Details Card: Note, Date, Auto-tagged Signed-In User */}
+          {/* Details Card: Note, Date (when one-off), Auto-tagged Signed-In User */}
           <div className="space-y-4 rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
             {/* Merchant / Note */}
             <div>
@@ -354,10 +477,10 @@ export function LogTab({
                 maxLength={80}
                 placeholder={
                   type === 'expense'
-                    ? "e.g., Trader Joe's, Gas, Coffee..."
+                    ? "e.g., Trader Joe's, Gas, Rent..."
                     : type === 'income'
                       ? 'e.g., Bi-weekly Salary, Freelance...'
-                      : 'e.g., Emergency Fund, HYSA, Roth IRA...'
+                      : 'e.g., Emergency Fund, HYSA, 401(k)...'
                 }
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -365,25 +488,29 @@ export function LogTab({
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {/* Date */}
-              <div>
-                <label
-                  htmlFor="log-date-input"
-                  className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400"
-                >
-                  <Calendar className="h-3.5 w-3.5" />
-                  <span>Date</span>
-                </label>
-                <input
-                  id="log-date-input"
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-colors focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-900"
-                  required
-                />
-              </div>
+            <div
+              className={`grid grid-cols-1 gap-4 ${isRecurring ? '' : 'sm:grid-cols-2'}`}
+            >
+              {/* Date (shown for one-off entries; Start Date handles recurring) */}
+              {!isRecurring && (
+                <div>
+                  <label
+                    htmlFor="log-date-input"
+                    className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400"
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                    <span>Date</span>
+                  </label>
+                  <input
+                    id="log-date-input"
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-colors focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-900"
+                    required
+                  />
+                </div>
+              )}
 
               {/* Automatic User Attribution */}
               <div>
@@ -403,7 +530,8 @@ export function LogTab({
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      {user.displayName || getShortName(user.displayName, user.email)}
+                      {user.displayName ||
+                        getShortName(user.displayName, user.email)}
                     </p>
                     <p className="truncate text-[10px] text-slate-400 dark:text-slate-500">
                       {user.email}
@@ -414,11 +542,217 @@ export function LogTab({
             </div>
           </div>
 
+          {/* Make Recurring Card */}
+          <div className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                    isRecurring
+                      ? type === 'income'
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : type === 'savings'
+                          ? 'bg-violet-500/15 text-violet-600 dark:text-violet-400'
+                          : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
+                      : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                  }`}
+                >
+                  <Repeat className="h-4 w-4" strokeWidth={2.2} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                    Make Recurring
+                  </p>
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    Auto-log this {type} on a schedule
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2.5">
+                {recurringCount > 0 && (
+                  <button
+                    type="button"
+                    id="log-manage-recurring-btn"
+                    onClick={() => onNavigate('recurring')}
+                    className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-indigo-500/12 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-300 cursor-pointer"
+                  >
+                    Manage ({recurringCount})
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  id="log-recurring-toggle"
+                  role="switch"
+                  aria-checked={isRecurring}
+                  aria-label="Make Recurring"
+                  onClick={handleToggleRecurring}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer ${
+                    isRecurring
+                      ? type === 'income'
+                        ? 'bg-emerald-500'
+                        : type === 'savings'
+                          ? 'bg-violet-500'
+                          : 'bg-indigo-600 dark:bg-indigo-500'
+                      : 'bg-slate-200 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                      isRecurring ? 'translate-x-5.5' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {isRecurring && (
+              <div
+                id="log-recurring-options"
+                className="mt-4 space-y-4 border-t border-slate-100 pt-4 dark:border-slate-700/60"
+              >
+                {/* Frequency Selector */}
+                <div>
+                  <span className="mb-2 block text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Frequency
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {FREQUENCY_OPTIONS.map((opt) => {
+                      const active = frequency === opt.id
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          id={`log-freq-${opt.id}`}
+                          aria-pressed={active}
+                          onClick={() => setFrequency(opt.id)}
+                          className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition-all cursor-pointer ${
+                            active
+                              ? type === 'income'
+                                ? 'border-emerald-500 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                                : type === 'savings'
+                                  ? 'border-violet-500 bg-violet-500/12 text-violet-700 dark:text-violet-300'
+                                  : 'border-indigo-500 bg-indigo-500/12 text-indigo-700 dark:text-indigo-300'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300 dark:hover:border-slate-600'
+                          }`}
+                        >
+                          <span className="text-xs font-semibold">
+                            {opt.label}
+                          </span>
+                          {opt.hint && (
+                            <span className="text-[10px] opacity-75">
+                              {opt.hint}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* Day of Month Selector (Monthly only) */}
+                {frequency === 'monthly' && (
+                  <div>
+                    <label
+                      htmlFor="log-recurring-day"
+                      className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400"
+                    >
+                      Day of Month
+                    </label>
+                    <select
+                      id="log-recurring-day"
+                      value={dayOfMonth}
+                      onChange={(e) => {
+                        setDayOfMonth(Number(e.target.value))
+                        setDayCustomized(true)
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-colors focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-900"
+                    >
+                      {DAYS_OF_MONTH.map((d) => (
+                        <option key={d} value={d}>
+                          {formatDayOrdinal(d)} of every month
+                        </option>
+                      ))}
+                    </select>
+                    {dayOfMonth >= 29 && (
+                      <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        Shorter months automatically log on their last day
+                        (e.g., Feb 28).
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Start Date & Optional End Date */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="log-recurring-start"
+                      className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400"
+                    >
+                      <Calendar className="h-3.5 w-3.5" />
+                      <span>Start Date</span>
+                    </label>
+                    <input
+                      id="log-recurring-start"
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => handleStartDateChange(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-colors focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-900"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="log-recurring-end"
+                      className="mb-1.5 flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Calendar className="h-3.5 w-3.5" />
+                        <span>End Date (optional)</span>
+                      </span>
+                      {endDate && (
+                        <button
+                          type="button"
+                          onClick={() => setEndDate('')}
+                          aria-label="Clear end date"
+                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                          Clear
+                        </button>
+                      )}
+                    </label>
+                    <input
+                      id="log-recurring-end"
+                      type="date"
+                      min={startDate || undefined}
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-colors focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-900"
+                    />
+                  </div>
+                </div>
+
+                {isEndDateInvalid && (
+                  <p
+                    role="alert"
+                    className="text-xs font-medium text-rose-500"
+                  >
+                    End date must be on or after the start date.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Submit Button */}
           <button
             type="submit"
             id="log-submit-btn"
-            disabled={!isValidAmount}
+            disabled={!canSubmit}
             className={`w-full rounded-2xl py-3.5 text-[15px] font-semibold text-white shadow-sm transition-all duration-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer ${
               type === 'income'
                 ? 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/20'
@@ -427,11 +761,17 @@ export function LogTab({
                   : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20 dark:bg-indigo-500 dark:hover:bg-indigo-400'
             }`}
           >
-            {type === 'income'
-              ? 'Log Income'
-              : type === 'savings'
-                ? 'Log Savings'
-                : 'Log Expense'}
+            {isRecurring
+              ? type === 'income'
+                ? 'Save Recurring Income'
+                : type === 'savings'
+                  ? 'Save Recurring Savings'
+                  : 'Save Recurring Expense'
+              : type === 'income'
+                ? 'Log Income'
+                : type === 'savings'
+                  ? 'Log Savings'
+                  : 'Log Expense'}
           </button>
         </form>
       </div>
@@ -504,7 +844,9 @@ export function LogTab({
               <div
                 style={{ width: `${allocatedRatio}%` }}
                 className={`h-full rounded-full transition-all duration-500 ${
-                  !isPositive ? 'bg-rose-500' : 'bg-indigo-500 dark:bg-indigo-400'
+                  !isPositive
+                    ? 'bg-rose-500'
+                    : 'bg-indigo-500 dark:bg-indigo-400'
                 }`}
               />
             </div>
@@ -537,6 +879,11 @@ export function LogTab({
                 const Icon = meta.icon
                 const isIncome = tx.type === 'income'
                 const isSavings = tx.type === 'savings'
+                const isAutoRecurring = Boolean(
+                  tx.isRecurring ||
+                    tx.recurringRuleId ||
+                    tx.id.startsWith('recurring_')
+                )
                 return (
                   <li
                     key={tx.id}
@@ -549,9 +896,17 @@ export function LogTab({
                         <Icon className="h-4 w-4" strokeWidth={2} />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-[13px] font-medium text-slate-900 dark:text-slate-100">
-                          {tx.note || tx.category}
-                        </p>
+                        <div className="flex items-center gap-1">
+                          <p className="truncate text-[13px] font-medium text-slate-900 dark:text-slate-100">
+                            {tx.note || tx.category}
+                          </p>
+                          {isAutoRecurring && (
+                            <Repeat
+                              className="h-3 w-3 shrink-0 text-indigo-500 dark:text-indigo-400"
+                              aria-label="Recurring entry"
+                            />
+                          )}
+                        </div>
                         <p className="text-[11px] text-slate-400 dark:text-slate-500">
                           {formatShortDate(tx.date)} ·{' '}
                           {getShortName(tx.loggedByName, tx.loggedByEmail)}
