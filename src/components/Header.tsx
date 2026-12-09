@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { getShortName } from '../lib/firebase'
 import type { HouseholdUser, TabId, ThemeMode } from '../types'
+import { formatVersion } from '../utils/version'
 
 interface HeaderProps {
   theme: ThemeMode
@@ -20,6 +21,9 @@ interface HeaderProps {
   onTabChange: (tab: TabId) => void
   user: HouseholdUser
   isOnline: boolean
+  appVersion: string
+  hasUpdate: boolean
+  onOpenWhatsNew: () => void
   onSignOut: () => void
 }
 
@@ -43,6 +47,9 @@ export function Header({
   onTabChange,
   user,
   isOnline,
+  appVersion,
+  hasUpdate,
+  onOpenWhatsNew,
   onSignOut,
 }: HeaderProps) {
   const shortName = getShortName(user.displayName, user.email)
@@ -60,6 +67,25 @@ export function Header({
               <h1 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-50 leading-tight">
                 Hearth
               </h1>
+              <button
+                type="button"
+                id="header-version-badge"
+                onClick={onOpenWhatsNew}
+                title={
+                  hasUpdate
+                    ? `Version ${formatVersion(appVersion)} — Update available! Tap for details`
+                    : `Version ${formatVersion(appVersion)} — Tap to view What's New`
+                }
+                className="relative inline-flex items-center gap-1 rounded-full border border-slate-200/90 bg-slate-100/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 transition-colors hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-400 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300 cursor-pointer"
+              >
+                <span>{formatVersion(appVersion)}</span>
+                {hasUpdate && (
+                  <span
+                    aria-label="Update available"
+                    className="h-1.5 w-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400"
+                  />
+                )}
+              </button>
               {!isOnline && (
                 <span
                   title="Offline mode — new entries will sync automatically when you're back online"

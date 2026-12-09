@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to **Hearth** are documented in this file.
+
+## [v1.3] - 2026-12-08
+- Added version numbers, detection of new app versions, and changelog notes
+
+## [v1.2] - 2026-12-08
+- Added new expense categories
+
+## [v1.1] - 2026-12-06
+- Added Savings categories, segmented bar graphs for expenses and savings, and excluded pre-tax retirement from calculations
+
+## [v1.0] - 2026-12-05
+- Initial release of Hearth: installable household budget PWA with Google Sign-In, real-time Cloud Firestore sync, Quick Log, Overview, Spending breakdown, History, and dark/light themes

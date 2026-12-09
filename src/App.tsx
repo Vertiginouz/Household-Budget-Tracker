@@ -23,7 +23,10 @@ import { HistoryTab } from './components/HistoryTab'
 import { LogTab } from './components/LogTab'
 import { OverviewTab } from './components/OverviewTab'
 import { SpendingTab } from './components/SpendingTab'
+import { UpdateBanner } from './components/UpdateBanner'
+import { WhatsNewModal } from './components/WhatsNewModal'
 import { DEFAULT_CATEGORY_LIMITS } from './data/categories'
+import { useAppUpdate } from './hooks/useAppUpdate'
 import { useTheme } from './hooks/useTheme'
 import {
   auth,
@@ -42,6 +45,7 @@ import { getCurrentMonthKey } from './utils/format'
 
 export function App() {
   const { theme, setTheme } = useTheme()
+  const appUpdate = useAppUpdate()
   const [activeTab, setActiveTab] = useState<TabId>('log')
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey)
 
@@ -206,19 +210,59 @@ export function App() {
     void signOut(auth)
   }
 
+  const updateOverlay = (
+    <>
+      {appUpdate.showBanner && !authLoading && (
+        <UpdateBanner
+          currentVersion={appUpdate.currentVersion}
+          nextVersion={appUpdate.remoteUpdate?.version}
+          changelogPreview={appUpdate.remoteUpdate?.changelog}
+          isUpdating={appUpdate.isUpdating}
+          onRefresh={() => {
+            void appUpdate.applyUpdate()
+          }}
+          onDismiss={appUpdate.dismissBanner}
+        />
+      )}
+
+      {appUpdate.showWhatsNew && (
+        <WhatsNewModal
+          currentVersion={appUpdate.currentVersion}
+          currentChangelog={appUpdate.currentChangelog}
+          currentReleasedAt={appUpdate.currentReleasedAt}
+          justUpdated={appUpdate.justUpdated}
+          remoteUpdate={appUpdate.remoteUpdate}
+          updateAvailable={appUpdate.updateAvailable}
+          isUpdating={appUpdate.isUpdating}
+          onRefresh={() => {
+            void appUpdate.applyUpdate()
+          }}
+          onClose={appUpdate.closeWhatsNew}
+        />
+      )}
+    </>
+  )
+
   // Show setup, loading, sign-in, or access-restricted gate when not authorized
   if (!isFirebaseConfigured || authLoading || !user || unauthorizedEmail) {
     return (
-      <AuthGate
-        loading={authLoading}
-        user={user}
-        unauthorizedEmail={unauthorizedEmail}
-      />
+      <>
+        {updateOverlay}
+        <AuthGate
+          loading={authLoading}
+          user={user}
+          unauthorizedEmail={unauthorizedEmail}
+          appVersion={appUpdate.currentVersion}
+          onOpenWhatsNew={appUpdate.openWhatsNew}
+        />
+      </>
     )
   }
 
   return (
     <div className="min-h-dvh bg-[#F8FAFC] text-[#0F172A] transition-colors duration-200 dark:bg-[#090D16] dark:text-[#F8FAFC]">
+      {updateOverlay}
+
       <Header
         theme={theme}
         onThemeChange={setTheme}
@@ -226,6 +270,9 @@ export function App() {
         onTabChange={setActiveTab}
         user={user}
         isOnline={isOnline}
+        appVersion={appUpdate.currentVersion}
+        hasUpdate={appUpdate.updateAvailable}
+        onOpenWhatsNew={appUpdate.openWhatsNew}
         onSignOut={handleSignOut}
       />
 

@@ -13,11 +13,14 @@ import {
 } from 'firebase/auth'
 import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase'
 import type { HouseholdUser } from '../types'
+import { formatVersion } from '../utils/version'
 
 interface AuthGateProps {
   loading: boolean
   user: HouseholdUser | null
   unauthorizedEmail: string | null
+  appVersion?: string
+  onOpenWhatsNew?: () => void
 }
 
 const REQUIRED_ENV_VARS = [
@@ -33,6 +36,8 @@ export function AuthGate({
   loading,
   user,
   unauthorizedEmail,
+  appVersion,
+  onOpenWhatsNew,
 }: AuthGateProps) {
   const [signingIn, setSigningIn] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -215,6 +220,18 @@ export function AuthGate({
           <div className="mt-5 flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
             <span>Private household access · Offline ready</span>
+            {appVersion && (
+              <>
+                <span>·</span>
+                <button
+                  type="button"
+                  onClick={onOpenWhatsNew}
+                  className="font-semibold text-slate-500 transition-colors hover:text-indigo-500 dark:text-slate-400 dark:hover:text-indigo-400 cursor-pointer"
+                >
+                  {formatVersion(appVersion)}
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -22,3 +22,11 @@ npm run dev
 ```bash
 npm run build
 ```
+
+## Versioning & Releases
+
+Whenever releasing a new version:
+1. Increment the version from the latest Git tag (`v1.3`, `v1.4`, etc.) in `public/version.json` (with `releasedAt` and `changelog`) and `package.json`.
+2. Prepend the new release entry (`## [vX.Y] - YYYY-MM-DD`) to `CHANGELOG.md`.
+3. Commit and push changes to `main`, then create and push a matching annotated Git tag (`git tag -a vX.Y -m "<changelog note>" && git push origin vX.Y`).
+
