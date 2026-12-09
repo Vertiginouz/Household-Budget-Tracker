@@ -1,7 +1,11 @@
 import {
   Award,
   Briefcase,
+  Building2,
   Car,
+  Film,
+  GraduationCap,
+  Hammer,
   HeartPulse,
   Home,
   Landmark,
@@ -10,6 +14,8 @@ import {
   PiggyBank,
   Plane,
   RotateCcw,
+  Scissors,
+  ShieldCheck,
   ShoppingBag,
   ShoppingCart,
   Sparkles,
@@ -17,6 +23,7 @@ import {
   User,
   Utensils,
   Wallet,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import type {
@@ -77,8 +84,8 @@ export const EXPENSE_CATEGORIES: CategoryMeta<ExpenseCategory>[] = [
     textClass: 'text-pink-600 dark:text-pink-400',
   },
   {
-    id: 'Health/Personal',
-    label: 'Health/Personal',
+    id: 'Health',
+    label: 'Health',
     icon: HeartPulse,
     color: '#14B8A6',
     softBg: 'bg-teal-500/12 dark:bg-teal-500/15',
@@ -99,6 +106,62 @@ export const EXPENSE_CATEGORIES: CategoryMeta<ExpenseCategory>[] = [
     color: '#8B5CF6',
     softBg: 'bg-violet-500/12 dark:bg-violet-500/15',
     textClass: 'text-violet-600 dark:text-violet-400',
+  },
+  {
+    id: 'Entertainment',
+    label: 'Entertainment',
+    icon: Film,
+    color: '#E11D48',
+    softBg: 'bg-rose-500/12 dark:bg-rose-500/15',
+    textClass: 'text-rose-600 dark:text-rose-400',
+  },
+  {
+    id: 'Government',
+    label: 'Government',
+    icon: Building2,
+    color: '#64748B',
+    softBg: 'bg-slate-500/12 dark:bg-slate-400/15',
+    textClass: 'text-slate-600 dark:text-slate-300',
+  },
+  {
+    id: 'Insurance',
+    label: 'Insurance',
+    icon: ShieldCheck,
+    color: '#0284C7',
+    softBg: 'bg-sky-500/12 dark:bg-sky-500/15',
+    textClass: 'text-sky-600 dark:text-sky-400',
+  },
+  {
+    id: 'Education',
+    label: 'Education',
+    icon: GraduationCap,
+    color: '#4F46E5',
+    softBg: 'bg-indigo-500/12 dark:bg-indigo-500/15',
+    textClass: 'text-indigo-600 dark:text-indigo-400',
+  },
+  {
+    id: 'Home Improvement',
+    label: 'Home Improvement',
+    icon: Hammer,
+    color: '#D97706',
+    softBg: 'bg-amber-500/12 dark:bg-amber-500/15',
+    textClass: 'text-amber-600 dark:text-amber-400',
+  },
+  {
+    id: 'Personal Care',
+    label: 'Personal Care',
+    icon: Scissors,
+    color: '#C026D3',
+    softBg: 'bg-fuchsia-500/12 dark:bg-fuchsia-500/15',
+    textClass: 'text-fuchsia-600 dark:text-fuchsia-400',
+  },
+  {
+    id: 'Services',
+    label: 'Services',
+    icon: Wrench,
+    color: '#0D9488',
+    softBg: 'bg-teal-500/12 dark:bg-teal-500/15',
+    textClass: 'text-teal-600 dark:text-teal-400',
   },
   {
     id: 'Other',
@@ -218,14 +281,15 @@ export const DEFAULT_CATEGORY_LIMITS: CategoryLimits = {
   'Dining Out': 250,
   Transportation: 200,
   Shopping: 200,
-  'Health/Personal': 150,
+  Health: 150,
 }
 
 export function getCategoryMeta(category: string): CategoryMeta {
   if (category === SAVINGS_META.id) return SAVINGS_META
+  const normalized = category === 'Health/Personal' ? 'Health' : category
   const found =
-    EXPENSE_CATEGORIES.find((c) => c.id === category) ||
-    INCOME_SOURCES.find((c) => c.id === category) ||
-    SAVINGS_CATEGORIES.find((c) => c.id === category)
+    EXPENSE_CATEGORIES.find((c) => c.id === normalized) ||
+    INCOME_SOURCES.find((c) => c.id === normalized) ||
+    SAVINGS_CATEGORIES.find((c) => c.id === normalized)
   return found ?? EXPENSE_CATEGORIES[EXPENSE_CATEGORIES.length - 1]
 }

@@ -6,9 +6,16 @@ export type ExpenseCategory =
   | 'Housing/Bills'
   | 'Transportation'
   | 'Shopping'
-  | 'Health/Personal'
+  | 'Health'
   | 'Pets'
   | 'Travel'
+  | 'Entertainment'
+  | 'Government'
+  | 'Insurance'
+  | 'Education'
+  | 'Home Improvement'
+  | 'Personal Care'
+  | 'Services'
   | 'Other'
 
 export type IncomeSource =
