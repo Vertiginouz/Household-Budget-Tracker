@@ -12,7 +12,7 @@ export interface ChangelogEntry {
   items: string[]
 }
 
-export const CURRENT_VERSION = import.meta.env.VITE_APP_VERSION || '1.4'
+export const CURRENT_VERSION = import.meta.env.VITE_APP_VERSION || '1.5'
 export const CURRENT_CHANGELOG = import.meta.env.VITE_APP_CHANGELOG || ''
 export const CURRENT_RELEASED_AT = import.meta.env.VITE_APP_RELEASED_AT || ''
 

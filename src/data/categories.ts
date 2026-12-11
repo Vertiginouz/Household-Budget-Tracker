@@ -226,6 +226,14 @@ export const SAVINGS_CATEGORIES: CategoryMeta<SavingsCategory>[] = [
     textClass: 'text-indigo-600 dark:text-indigo-400',
   },
   {
+    id: 'Cars',
+    label: 'Cars',
+    icon: Car,
+    color: '#10B981',
+    softBg: 'bg-emerald-500/12 dark:bg-emerald-500/15',
+    textClass: 'text-emerald-600 dark:text-emerald-400',
+  },
+  {
     id: 'Personal',
     label: 'Personal',
     icon: User,

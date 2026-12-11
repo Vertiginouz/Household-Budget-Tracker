@@ -27,6 +27,7 @@ export type IncomeSource =
 export type SavingsCategory =
   | 'Vacation'
   | 'House'
+  | 'Cars'
   | 'Personal'
   | 'Guilt-free'
   | 'Pre-tax retirement'

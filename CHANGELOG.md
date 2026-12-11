@@ -2,6 +2,9 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v1.5] - 2026-12-10
+- Added Cars savings category
+
 ## [v1.4] - 2026-12-08
 - Added recurring expenses, income, and savings with flexible schedules, duplicate-proof automatic logging, and a Recurring rules manager
 

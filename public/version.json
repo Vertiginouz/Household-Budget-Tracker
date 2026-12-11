@@ -1,5 +1,5 @@
 {
-  "version": "1.4",
-  "releasedAt": "2026-12-08",
-  "changelog": "added recurring expenses, income, and savings with flexible schedules, duplicate-proof auto-logging, and a Recurring rules manager"
+  "version": "1.5",
+  "releasedAt": "2026-12-10",
+  "changelog": "Added Cars savings category"
 }
