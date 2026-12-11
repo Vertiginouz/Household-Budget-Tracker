@@ -286,6 +286,98 @@ export function getResumeLastGeneratedDate(
   return yesterday
 }
 
+export interface RecurringConversionSchedule {
+  frequency: RecurringFrequency
+  dayOfMonth?: number | null
+  endDate?: string | null
+}
+
+export interface BuildRuleFromTransactionOptions {
+  todayISO: string
+  createdByName?: string
+  createdByEmail?: string
+  ruleId?: string
+  now?: number
+}
+
+export interface BuildRuleFromTransactionResult {
+  rule: RecurringRule
+  linkedTransaction: Transaction
+}
+
+export function getConversionLastGeneratedDate(
+  entryDateISO: string,
+  todayISO: string
+): string {
+  const entryValid = isValidISODate(entryDateISO)
+  const todayValid = isValidISODate(todayISO)
+  if (entryValid && todayValid) {
+    return entryDateISO >= todayISO ? entryDateISO : todayISO
+  }
+  if (entryValid) return entryDateISO
+  return todayISO
+}
+
+export function buildRuleFromTransaction(
+  transaction: Transaction,
+  schedule: RecurringConversionSchedule,
+  options: BuildRuleFromTransactionOptions
+): BuildRuleFromTransactionResult {
+  const ruleId = options.ruleId ?? generateRuleId()
+  const now = options.now ?? Date.now()
+  const roundedAmount = Math.round(transaction.amount * 100) / 100
+  const trimmedNote = transaction.note.trim()
+  const resolvedDayOfMonth =
+    schedule.frequency === 'monthly'
+      ? typeof schedule.dayOfMonth === 'number' && schedule.dayOfMonth >= 1
+        ? Math.min(31, Math.floor(schedule.dayOfMonth))
+        : isValidISODate(transaction.date)
+          ? parseISODate(transaction.date).day
+          : 1
+      : null
+  const resolvedEndDate =
+    schedule.endDate && isValidISODate(schedule.endDate)
+      ? schedule.endDate
+      : null
+  const lastGeneratedDate = getConversionLastGeneratedDate(
+    transaction.date,
+    options.todayISO
+  )
+  const createdByName =
+    options.createdByName?.trim() || transaction.loggedByName
+  const createdByEmail = (
+    options.createdByEmail?.trim() || transaction.loggedByEmail
+  ).toLowerCase()
+
+  const rule: RecurringRule = {
+    id: ruleId,
+    type: transaction.type,
+    amount: roundedAmount,
+    category: transaction.category,
+    note: trimmedNote,
+    frequency: schedule.frequency,
+    dayOfMonth: resolvedDayOfMonth,
+    startDate: transaction.date,
+    endDate: resolvedEndDate,
+    paused: false,
+    lastGeneratedDate,
+    createdByName,
+    createdByEmail,
+    createdAt: now,
+    updatedAt: now,
+  }
+
+  const linkedTransaction: Transaction = {
+    ...transaction,
+    amount: roundedAmount,
+    note: trimmedNote,
+    recurringRuleId: rule.id,
+    isRecurring: true,
+  }
+
+  return { rule, linkedTransaction }
+}
+
 export function buildRecurringTransaction(
   rule: RecurringRule,
   occurrenceDate: string

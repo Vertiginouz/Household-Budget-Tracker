@@ -1,5 +1,5 @@
 {
-  "version": "1.5",
+  "version": "1.6",
   "releasedAt": "2026-12-10",
-  "changelog": "Added Cars savings category"
+  "changelog": "Convert existing entries into recurring schedules from Edit Entry, plus an Edit Rule shortcut"
 }

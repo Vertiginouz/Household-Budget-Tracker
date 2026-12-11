@@ -33,6 +33,7 @@ import { useTheme } from './hooks/useTheme'
 import {
   auth,
   db,
+  getShortName,
   isAllowedEmail,
   isFirebaseConfigured,
 } from './lib/firebase'
@@ -53,11 +54,13 @@ import type {
 } from './types'
 import { getCurrentMonthKey, getTodayISO } from './utils/format'
 import {
+  buildRuleFromTransaction,
   generateRuleId,
   getNextDueDate,
   getResumeLastGeneratedDate,
   planRecurringSync,
   RECURRING_RULE_DOC_PREFIX,
+  type RecurringConversionSchedule,
 } from './utils/recurring'
 
 function toFirestoreTransactionPayload(tx: Omit<Transaction, 'id'>) {
@@ -436,6 +439,52 @@ export function App() {
     )
   }
 
+  const handleConvertTransactionToRecurring = (
+    updated: Transaction,
+    schedule: RecurringConversionSchedule
+  ) => {
+    const todayISO = getTodayISO()
+    const authorName = user
+      ? user.displayName || getShortName(user.displayName, user.email)
+      : updated.loggedByName
+    const authorEmail = user
+      ? user.email.toLowerCase()
+      : updated.loggedByEmail
+
+    const { rule, linkedTransaction } = buildRuleFromTransaction(
+      updated,
+      schedule,
+      {
+        todayISO,
+        createdByName: authorName,
+        createdByEmail: authorEmail,
+      }
+    )
+
+    setEditingTx(null)
+
+    if (rule.lastGeneratedDate) {
+      syncedRuleDatesRef.current.set(rule.id, rule.lastGeneratedDate)
+    }
+
+    if (mockActive) {
+      void mockStore
+        .updateTransaction(linkedTransaction)
+        .then(() => mockStore.upsertRecurringRule(rule))
+      return
+    }
+    if (!db) return
+    const { id, ...fields } = linkedTransaction
+    void updateDoc(
+      doc(db, 'transactions', id),
+      toFirestoreTransactionPayload(fields)
+    )
+    void setDoc(
+      doc(db, 'settings', `${RECURRING_RULE_DOC_PREFIX}${rule.id}`),
+      toFirestoreRulePayload(rule)
+    )
+  }
+
   const handleDeleteTransaction = (id: string) => {
     if (mockActive) {
       void mockStore.deleteTransaction(id)
@@ -732,14 +781,28 @@ export function App() {
 
       {editingTx && (
         <EditTransactionModal
+          key={editingTx.id}
           transaction={editingTx}
+          linkedRule={
+            editingTx.recurringRuleId
+              ? (recurringRules.find(
+                  (r) => r.id === editingTx.recurringRuleId
+                ) ?? null)
+              : null
+          }
           onSave={handleUpdateTransaction}
+          onConvertToRecurring={handleConvertTransactionToRecurring}
+          onEditRule={(rule) => {
+            setEditingTx(null)
+            setEditingRule(rule)
+          }}
           onClose={() => setEditingTx(null)}
         />
       )}
 
       {editingRule && (
         <EditRecurringModal
+          key={editingRule.id}
           rule={editingRule}
           onSave={handleUpdateRecurringRule}
           onClose={() => setEditingRule(null)}

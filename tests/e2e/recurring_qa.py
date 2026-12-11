@@ -428,7 +428,168 @@ def main() -> None:
             assert rent_row.locator('[data-testid="recurring-entry-icon"]').count() == 1
             print("PASS: Scenario F - Savings exclusion from Spending, Yearly rule & History recurring icon verified")
 
-            # Scenario G: Dark & Light mobile layout audit (375x812) + tablet (768x1024) + desktop (1280x800)
+            # Scenario G: Convert existing manual entry to recurring, no-backfill past entry, Edit Rule shortcut, deleted-rule edge case
+            orig_manual_tx = next(
+                t for t in state["transactions"].values() if t["note"] == "Manual Groceries"
+            )
+            orig_manual_id = orig_manual_tx["id"]
+            orig_manual_created_at = orig_manual_tx["createdAt"]
+            tx_count_before_convert = len(state["transactions"])
+            rule_count_before_convert = len(state["recurringRules"])
+
+            # G1: Convert Manual Groceries (dated 2026-04-30 = today) to weekly recurring with edited amount
+            manual_row.get_by_label("Edit Manual Groceries").click()
+            page.locator("#edit-modal-title").wait_for(timeout=3000)
+            assert page.locator("#edit-tx-edit-rule-btn").count() == 0
+            assert page.locator("#edit-tx-save-btn").inner_text() == "Save Changes"
+
+            page.locator("#edit-amount-input").fill("52.25")
+            page.locator("#edit-tx-recurring-toggle").click()
+            assert page.locator("#edit-tx-recurring-toggle").get_attribute("aria-checked") == "true"
+            assert page.locator("#edit-tx-save-btn").inner_text() == "Save & Make Recurring"
+
+            # Verify Monthly defaults to entry day (30), clamping hint, and live preview
+            assert page.locator("#edit-tx-recurring-day").input_value() == "30"
+            assert page.get_by_text("Shorter months automatically log on their last day").is_visible()
+            assert "May 30, 2026" in page.locator("#edit-tx-recurring-preview").inner_text()
+
+            # Verify End Date < entry date validation and Clear button
+            page.locator("#edit-tx-recurring-end").fill("2026-04-01")
+            assert page.get_by_text("End date must be on or after the entry date.").is_visible()
+            assert page.locator("#edit-tx-save-btn").is_disabled()
+            page.get_by_label("Clear end date").click()
+            assert page.locator("#edit-tx-save-btn").is_enabled()
+
+            # Switch to Weekly -> live preview updates to May 7, 2026
+            page.locator("#edit-tx-freq-weekly").click()
+            assert "May 7, 2026" in page.locator("#edit-tx-recurring-preview").inner_text()
+
+            page.locator("#edit-tx-save-btn").click()
+            page.locator("#edit-modal-title").wait_for(state="detached", timeout=5000)
+            deadline = time.time() + 5.0
+            while len(state["recurringRules"]) < rule_count_before_convert + 1 and time.time() < deadline:
+                page.wait_for_timeout(100)
+
+            assert len(state["recurringRules"]) == rule_count_before_convert + 1
+            assert len(state["transactions"]) == tx_count_before_convert, (
+                "Converting existing entry created a duplicate transaction!"
+            )
+
+            new_groceries_rule = next(
+                r for r in state["recurringRules"].values() if r["note"] == "Manual Groceries"
+            )
+            converted_tx = state["transactions"][orig_manual_id]
+            assert converted_tx["createdAt"] == orig_manual_created_at
+            assert converted_tx["amount"] == 52.25
+            assert converted_tx["isRecurring"] is True
+            assert converted_tx["recurringRuleId"] == new_groceries_rule["id"]
+            assert new_groceries_rule["startDate"] == "2026-04-30"
+            assert new_groceries_rule["lastGeneratedDate"] == "2026-04-30"
+            assert new_groceries_rule["frequency"] == "weekly"
+            assert new_groceries_rule["amount"] == 52.25
+
+            # History row immediately displays recurring icon
+            manual_row = page.locator('[data-testid="history-tx-row"]', has_text="Manual Groceries").first
+            assert manual_row.locator('[data-testid="recurring-entry-icon"]').count() == 1
+
+            # Recurring tab shows the new rule under Expenses with Next: May 7, 2026
+            page.locator("#nav-tab-recurring").click()
+            groceries_card = page.locator(
+                f'#recurring-group-expense [data-rule-id="{new_groceries_rule["id"]}"]'
+            )
+            groceries_card.wait_for(timeout=5000)
+            assert groceries_card.get_by_text("Manual Groceries").is_visible()
+            assert groceries_card.get_by_text("$52.25").is_visible()
+            assert groceries_card.get_by_text("Weekly").is_visible()
+            assert groceries_card.get_by_text("Next: May 7, 2026").is_visible()
+
+            # Advance today to 2026-05-07 -> next weekly occurrence logs cleanly without duplicating 2026-04-30
+            state["today"] = "2026-05-07"
+            page.reload(wait_until="domcontentloaded")
+            page.locator("#log-amount-input").wait_for(timeout=8000)
+            expected_may7_id = f"recurring_{new_groceries_rule['id']}_2026-05-07"
+            deadline = time.time() + 5.0
+            while expected_may7_id not in state["transactions"] and time.time() < deadline:
+                page.wait_for_timeout(100)
+
+            assert expected_may7_id in state["transactions"]
+            assert f"recurring_{new_groceries_rule['id']}_2026-04-30" not in state["transactions"]
+            assert orig_manual_id in state["transactions"]
+            linked_groceries_txs = [
+                t for t in state["transactions"].values()
+                if t.get("recurringRuleId") == new_groceries_rule["id"]
+            ]
+            assert len(linked_groceries_txs) == 2
+
+            # G2: Past-dated manual entry conversion (2026-02-10 converted on 2026-05-07 -> no backfill)
+            page.locator("#log-type-expense").click()
+            page.locator("#log-amount-input").fill("40")
+            page.locator("#pill-health").click()
+            page.locator("#log-note-input").fill("Gym Membership")
+            page.locator("#log-date-input").fill("2026-02-10")
+            page.locator("#log-submit-btn").click()
+            page.locator("#log-confirm-popup").wait_for(timeout=5000)
+
+            page.locator("#nav-tab-history").click()
+            gym_row = page.locator('[data-testid="history-tx-row"]', has_text="Gym Membership").first
+            gym_row.get_by_label("Edit Gym Membership").click()
+            page.locator("#edit-modal-title").wait_for(timeout=3000)
+            page.locator("#edit-tx-recurring-toggle").click()
+            assert page.locator("#edit-tx-recurring-day").input_value() == "10"
+            gym_preview = page.locator("#edit-tx-recurring-preview").inner_text()
+            assert "May 10, 2026" in gym_preview
+            assert "past dates won't be backfilled" in gym_preview
+            page.locator("#edit-tx-save-btn").click()
+            page.locator("#edit-modal-title").wait_for(state="detached", timeout=5000)
+            deadline = time.time() + 5.0
+            while not any(r["note"] == "Gym Membership" for r in state["recurringRules"].values()) and time.time() < deadline:
+                page.wait_for_timeout(100)
+
+            gym_rule = next(r for r in state["recurringRules"].values() if r["note"] == "Gym Membership")
+            assert f"recurring_{gym_rule['id']}_2026-03-10" not in state["transactions"]
+            assert f"recurring_{gym_rule['id']}_2026-04-10" not in state["transactions"]
+            page.locator("#nav-tab-recurring").click()
+            gym_card = page.locator(f'[data-rule-id="{gym_rule["id"]}"]')
+            assert gym_card.get_by_text("Next: May 10, 2026").is_visible()
+
+            # G3: Already-recurring entry Edit Rule shortcut
+            page.locator("#nav-tab-history").click()
+            rent_row = page.locator('[data-testid="history-tx-row"]', has_text="Apartment Rent").first
+            rent_row.get_by_label("Edit Apartment Rent").click()
+            page.locator("#edit-modal-title").wait_for(timeout=3000)
+            assert page.get_by_text("Recurring entry · edits apply only to this entry").is_visible()
+            assert page.locator("#edit-tx-recurring-toggle").count() == 0
+            assert page.locator("#edit-tx-edit-rule-btn").is_visible()
+            page.locator("#edit-tx-edit-rule-btn").click()
+            page.locator("#edit-modal-title").wait_for(state="detached", timeout=3000)
+            page.locator("#edit-recurring-title").wait_for(timeout=3000)
+            assert page.locator("#edit-recurring-note").input_value() == "Apartment Rent"
+            assert page.locator("#edit-recurring-amount").input_value() == "2350"
+            page.get_by_label("Close modal").click()
+            page.locator("#edit-recurring-title").wait_for(state="detached", timeout=3000)
+
+            # G4: Deleted-rule (orphaned recurring) edge case + Escape dismissal
+            trip_row = page.locator('[data-testid="history-tx-row"]', has_text="Europe Trip").first
+            trip_row.get_by_label("Edit Europe Trip").click()
+            page.locator("#edit-modal-title").wait_for(timeout=3000)
+            assert page.get_by_text("Recurring entry · original rule deleted").is_visible()
+            assert page.locator("#edit-tx-edit-rule-btn").count() == 0
+            assert page.locator("#edit-tx-recurring-toggle").is_visible()
+            page.keyboard.press("Escape")
+            page.locator("#edit-modal-title").wait_for(state="detached", timeout=3000)
+            print("PASS: Scenario G - Convert manual/past entries, Edit Rule shortcut & deleted-rule handling verified")
+
+            # Log one one-off entry dated today for EditTransactionModal layout audit
+            page.locator("#nav-tab-log").click()
+            page.locator("#log-type-expense").click()
+            page.locator("#log-amount-input").fill("6.50")
+            page.locator("#pill-dining-out").click()
+            page.locator("#log-note-input").fill("Coffee Shop")
+            page.locator("#log-date-input").fill("2026-05-07")
+            page.locator("#log-submit-btn").click()
+            page.locator("#log-confirm-popup").wait_for(timeout=5000)
+
+            # Scenario H: Dark & Light mobile layout audit (375x812) + tablet (768x1024) + desktop (1280x800)
             for theme_name, btn_id, expect_dark in [
                 ("dark", "#theme-btn-dark", True),
                 ("light", "#theme-btn-light", False),
@@ -454,6 +615,18 @@ def main() -> None:
                 assert_no_horizontal_overflow(page, f"mobile-{theme_name}-edit-recurring-modal")
                 page.get_by_label("Close modal").click()
 
+                # Check EditTransactionModal (collapsed & Make Recurring expanded) on mobile
+                page.locator("#nav-tab-history").click()
+                coffee_row = page.locator('[data-testid="history-tx-row"]', has_text="Coffee Shop").first
+                coffee_row.get_by_label("Edit Coffee Shop").click()
+                page.locator("#edit-modal-title").wait_for(timeout=3000)
+                assert_no_horizontal_overflow(page, f"mobile-{theme_name}-edit-tx-modal")
+                page.locator("#edit-tx-recurring-toggle").click()
+                page.locator("#edit-tx-recurring-options").wait_for(timeout=3000)
+                assert_no_horizontal_overflow(page, f"mobile-{theme_name}-edit-tx-recurring-open")
+                page.get_by_label("Close modal").click()
+                page.locator("#edit-modal-title").wait_for(state="detached", timeout=3000)
+
             # Tablet & Desktop layout check
             for vp_name, vp in [("tablet", {"width": 768, "height": 1024}), ("desktop", {"width": 1280, "height": 800})]:
                 page.set_viewport_size(vp)
@@ -465,7 +638,7 @@ def main() -> None:
             assert len(firebase_requests) == 0, f"Unexpected Firebase/Google requests: {firebase_requests}"
             assert len(console_errors) == 0, f"Console errors observed: {console_errors}"
             assert len(page_errors) == 0, f"Uncaught page errors observed: {page_errors}"
-            print("PASS: Scenario G - Dark/Light mobile, tablet & desktop layouts clean, 0 console errors, 0 Firebase requests")
+            print("PASS: Scenario H - Dark/Light mobile, tablet & desktop layouts clean, 0 console errors, 0 Firebase requests")
 
             browser.close()
     finally:

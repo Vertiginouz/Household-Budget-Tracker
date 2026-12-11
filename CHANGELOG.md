@@ -2,6 +2,9 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v1.6] - 2026-12-10
+- Added support for converting existing one-off entries into recurring schedules directly from Edit Entry, plus an Edit Rule shortcut on recurring entries
+
 ## [v1.5] - 2026-12-10
 - Added Cars savings category
 
