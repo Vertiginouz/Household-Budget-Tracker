@@ -2,6 +2,10 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v1.9] - 2026-12-12
+- Made Overview the homepage across initial launch, sign-in, brand navigation, and first-tab navigation order
+- Added a toggle in Overview to include or exclude the Savings bucket from the Leftover calculation (included by default, with Pre-tax retirement always excluded)
+
 ## [v1.8.3] - 2026-12-12
 - Automatically check for new app versions in the background (every 2 minutes while active), on tab switches (20-second cooldown), on window focus/resume, and when opening What's New so users are prompted to refresh without manually reloading
 

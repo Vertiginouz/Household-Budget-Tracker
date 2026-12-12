@@ -1,5 +1,5 @@
 {
-  "version": "1.8.3",
+  "version": "1.9",
   "releasedAt": "2026-12-12",
-  "changelog": "Detect new app versions automatically in the background and on tab switches so you get prompted to refresh without manually reloading"
+  "changelog": "Make Overview the homepage (first tab) and add a toggle to include or exclude Savings from Leftover while keeping pre-tax retirement always excluded"
 }

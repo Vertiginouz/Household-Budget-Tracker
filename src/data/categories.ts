@@ -277,12 +277,10 @@ export const SAVINGS_META: CategoryMeta<'Savings'> = {
   textClass: 'text-violet-600 dark:text-violet-400',
 }
 
-export const LEFTOVER_EXCLUDED_SAVINGS_CATEGORIES: ReadonlySet<string> =
-  new Set(['Pre-tax retirement'])
-
-export function isExcludedFromLeftover(category: string): boolean {
-  return LEFTOVER_EXCLUDED_SAVINGS_CATEGORIES.has(category)
-}
+export {
+  isExcludedFromLeftover,
+  LEFTOVER_EXCLUDED_SAVINGS_CATEGORIES,
+} from '../utils/overview'
 
 export const DEFAULT_CATEGORY_LIMITS: CategoryLimits = {
   'Housing/Bills': 2400,

@@ -14,6 +14,7 @@ import {
 import { resolveHouseholdMembers } from '../utils/members'
 import type { HouseholdUser, RecurringRule, Transaction } from '../types'
 import { formatCurrency, getMonthKey } from '../utils/format'
+import { computeOverviewLeftover } from '../utils/overview'
 import { normalizeExpenseCategory } from '../utils/spending'
 import { MonthSelector } from './MonthSelector'
 
@@ -23,6 +24,8 @@ interface OverviewTabProps {
   recurringRules: RecurringRule[]
   selectedMonth: string
   onMonthChange: (monthKey: string) => void
+  includeSavingsInLeftover: boolean
+  onIncludeSavingsInLeftoverChange: (include: boolean) => void
 }
 
 export function OverviewTab({
@@ -31,34 +34,23 @@ export function OverviewTab({
   recurringRules,
   selectedMonth,
   onMonthChange,
+  includeSavingsInLeftover,
+  onIncludeSavingsInLeftoverChange,
 }: OverviewTabProps) {
   const monthTx = transactions.filter(
     (t) => getMonthKey(t.date) === selectedMonth
   )
 
-  const totalIncome = monthTx
-    .filter((t) => t.type === 'income')
-    .reduce((sum, t) => sum + t.amount, 0)
-
-  const totalExpenses = monthTx
-    .filter((t) => t.type === 'expense')
-    .reduce((sum, t) => sum + t.amount, 0)
-
-  const totalSavings = monthTx
-    .filter((t) => t.type === 'savings')
-    .reduce((sum, t) => sum + t.amount, 0)
-
-  const excludedSavings = monthTx
-    .filter(
-      (t) => t.type === 'savings' && isExcludedFromLeftover(t.category)
-    )
-    .reduce((sum, t) => sum + t.amount, 0)
-
-  const leftoverSavings = totalSavings - excludedSavings
-  const leftover = totalIncome - totalExpenses - leftoverSavings
-  const isPositive = leftover >= 0
-  const leftoverRate =
-    totalIncome > 0 ? Math.round((leftover / totalIncome) * 100) : 0
+  const {
+    totalIncome,
+    totalExpenses,
+    totalSavings,
+    preTaxSavings: excludedSavings,
+    nonPreTaxSavings: leftoverSavings,
+    leftover,
+    leftoverRate,
+    isPositive,
+  } = computeOverviewLeftover(monthTx, includeSavingsInLeftover)
 
   // Comparison bar heights (relative to max of all 4 buckets)
   const maxVal = Math.max(
@@ -224,15 +216,21 @@ export function OverviewTab({
                 {isPositive ? '+' : '-'}
                 {formatCurrency(Math.abs(leftover))}
               </p>
-              <p className="mt-0.5 text-[0.6875rem] text-slate-400 dark:text-slate-500">
-                {excludedSavings > 0
-                  ? `Income − Expenses − Savings (excl. ${formatCurrency(excludedSavings)} pre-tax)`
-                  : 'Income − Expenses − Savings'}
+              <p
+                id="overview-leftover-formula"
+                className="mt-0.5 text-[0.6875rem] text-slate-400 dark:text-slate-500"
+              >
+                {includeSavingsInLeftover
+                  ? excludedSavings > 0
+                    ? `Income − Expenses − Savings (excl. ${formatCurrency(excludedSavings)} pre-tax)`
+                    : 'Income − Expenses − Savings'
+                  : 'Income − Expenses (Savings excluded)'}
               </p>
             </div>
             {totalIncome > 0 && (
               <span
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
+                id="overview-leftover-rate"
+                className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
                   isPositive
                     ? 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
                     : 'bg-rose-500/12 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
@@ -243,6 +241,57 @@ export function OverviewTab({
                   : `${Math.abs(leftoverRate)}% over`}
               </span>
             )}
+          </div>
+
+          {/* Toggle: Include or Exclude Savings Bucket in Leftover */}
+          <div
+            id="overview-savings-toggle-row"
+            className="mt-3.5 flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/90 px-3.5 py-2.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors ${
+                  includeSavingsInLeftover
+                    ? 'bg-violet-500/15 text-violet-500 dark:text-violet-400'
+                    : 'bg-slate-200/80 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                }`}
+              >
+                <PiggyBank className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </span>
+              <div className="min-w-0">
+                <label
+                  htmlFor="overview-include-savings-toggle"
+                  className="block cursor-pointer text-xs font-semibold leading-tight text-slate-700 dark:text-slate-200"
+                >
+                  Include Savings in Leftover
+                </label>
+                <p className="mt-0.5 text-[0.6875rem] leading-snug text-slate-400 dark:text-slate-500">
+                  Pre-tax retirement is always excluded
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              id="overview-include-savings-toggle"
+              role="switch"
+              aria-checked={includeSavingsInLeftover}
+              aria-label="Include Savings in Leftover"
+              onClick={() =>
+                onIncludeSavingsInLeftoverChange(!includeSavingsInLeftover)
+              }
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer ${
+                includeSavingsInLeftover
+                  ? 'bg-violet-500'
+                  : 'bg-slate-300 dark:bg-slate-700'
+              }`}
+            >
+              <span
+                className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                  includeSavingsInLeftover ? 'translate-x-5.5' : 'translate-x-1'
+                }`}
+              />
+            </button>
           </div>
 
           {/* 4 Buckets Grid: Income, Expenses, Savings, Leftover */}
@@ -302,6 +351,14 @@ export function OverviewTab({
               ) : (
                 <p className="mt-2 truncate text-base font-bold tracking-tight text-violet-600 tabular-nums sm:text-lg dark:text-violet-400">
                   {formatCurrency(totalSavings)}
+                </p>
+              )}
+              {!includeSavingsInLeftover && (
+                <p
+                  id="bucket-savings-excluded-note"
+                  className="mt-1 text-[0.625rem] font-medium text-slate-400 dark:text-slate-500"
+                >
+                  Excluded from Leftover
                 </p>
               )}
             </div>
@@ -448,12 +505,16 @@ export function OverviewTab({
                             preTaxSavingsSegments.length > 0
                               ? 'rounded-b-xl'
                               : 'rounded-xl'
-                          }`}
+                          } ${includeSavingsInLeftover ? '' : 'opacity-50'}`}
                         >
                           {normalSavingsSegments.map((seg) => (
                             <div
                               key={seg.meta.id}
-                              title={`${seg.meta.label}: ${formatCurrency(seg.amount)}`}
+                              title={`${seg.meta.label}: ${formatCurrency(seg.amount)}${
+                                includeSavingsInLeftover
+                                  ? ''
+                                  : ' (excluded from Leftover)'
+                              }`}
                               style={{
                                 flexGrow: seg.amount,
                                 backgroundColor: seg.meta.color,
@@ -570,9 +631,9 @@ export function OverviewTab({
                 className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 dark:border-amber-400/20 dark:bg-amber-400/8"
               >
                 <p className="text-[0.6875rem] leading-relaxed text-slate-500 dark:text-slate-400">
-                  The transparent pre-tax retirement segment does not factor
-                  into Leftover since it is pre-tax money already taken out of
-                  your take-home paycheck.
+                  The transparent pre-tax retirement segment never factors into
+                  Leftover since it is pre-tax money already taken out of your
+                  take-home paycheck.
                 </p>
               </div>
             )}

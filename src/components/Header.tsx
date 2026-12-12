@@ -40,8 +40,8 @@ const THEME_OPTIONS: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
 ]
 
 const NAV_TABS: { id: TabId; label: string; icon: typeof PlusCircle }[] = [
-  { id: 'log', label: 'Log', icon: PlusCircle },
   { id: 'overview', label: 'Overview', icon: BarChart3 },
+  { id: 'log', label: 'Log', icon: PlusCircle },
   { id: 'spending', label: 'Spending', icon: PieChart },
   { id: 'recurring', label: 'Recurring', icon: Repeat },
   { id: 'history', label: 'History', icon: Clock },
@@ -99,13 +99,26 @@ export function Header({
       <div className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-1.5 gap-y-2 px-3 py-2.5 sm:gap-x-2 sm:px-6 sm:py-3 lg:flex-nowrap lg:px-8">
         {/* Brand */}
         <div className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2.5">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20 sm:h-9 sm:w-9 dark:bg-indigo-500">
+          <button
+            type="button"
+            id="header-brand-home-btn"
+            aria-label="Go to Overview"
+            title="Go to Overview"
+            onClick={() => onTabChange('overview')}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20 transition-transform hover:scale-[1.03] active:scale-[0.98] sm:h-9 sm:w-9 dark:bg-indigo-500 cursor-pointer"
+          >
             <Wallet className="h-4 w-4 sm:h-4.5 sm:w-4.5" strokeWidth={2.2} />
-          </div>
+          </button>
           <div className="min-w-0">
             <div className="flex items-center gap-1 sm:gap-1.5">
               <h1 className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-slate-50 leading-tight">
-                Hearth
+                <button
+                  type="button"
+                  onClick={() => onTabChange('overview')}
+                  className="cursor-pointer transition-opacity hover:opacity-80"
+                >
+                  Hearth
+                </button>
               </h1>
               <button
                 type="button"

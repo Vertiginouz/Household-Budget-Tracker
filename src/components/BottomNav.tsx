@@ -7,8 +7,8 @@ interface BottomNavProps {
 }
 
 const TABS: { id: TabId; label: string; icon: typeof PlusCircle }[] = [
-  { id: 'log', label: 'Log', icon: PlusCircle },
   { id: 'overview', label: 'Overview', icon: BarChart3 },
+  { id: 'log', label: 'Log', icon: PlusCircle },
   { id: 'spending', label: 'Spending', icon: PieChart },
   { id: 'recurring', label: 'Recurring', icon: Repeat },
   { id: 'history', label: 'History', icon: Clock },

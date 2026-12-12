@@ -1,5 +1,6 @@
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -210,6 +211,7 @@ def main() -> None:
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        start_new_session=True,
     )
 
     try:
@@ -310,7 +312,7 @@ def main() -> None:
             page.on("pageerror", lambda err: page_errors.append(str(err)))
 
             page.goto(PREVIEW_URL, wait_until="domcontentloaded")
-            page.locator("#log-amount-input").wait_for(timeout=8000)
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
 
             # 1. Verify scale presets update data-ui-scale and computed font sizes for standard & rem-converted labels
             default_metrics = get_scale_metrics(page)
@@ -362,7 +364,7 @@ def main() -> None:
 
             # 2. Reload persists selected scale for signed-in user
             page.reload(wait_until="domcontentloaded")
-            page.locator("#log-amount-input").wait_for(timeout=8000)
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
             reloaded_metrics = get_scale_metrics(page)
             assert reloaded_metrics["datasetScale"] == "large"
             assert abs(reloaded_metrics["rootPx"] - 20.0) < 0.1
@@ -380,7 +382,7 @@ def main() -> None:
                 "photoURL": None,
             }
             page.reload(wait_until="domcontentloaded")
-            page.locator("#log-amount-input").wait_for(timeout=8000)
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
             assert page.locator("header").get_by_text("Diana", exact=True).is_visible()
             diana_initial = get_scale_metrics(page)
             assert diana_initial["datasetScale"] == "default", diana_initial
@@ -395,7 +397,7 @@ def main() -> None:
             page.locator("#ui-scale-btn-comfortable").click()
             page.keyboard.press("Escape")
             page.reload(wait_until="domcontentloaded")
-            page.locator("#log-amount-input").wait_for(timeout=8000)
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
             diana_reloaded = get_scale_metrics(page)
             assert diana_reloaded["datasetScale"] == "comfortable"
             assert abs(diana_reloaded["rootPx"] - 18.0) < 0.1
@@ -412,7 +414,7 @@ def main() -> None:
                 "photoURL": None,
             }
             page.reload(wait_until="domcontentloaded")
-            page.locator("#log-amount-input").wait_for(timeout=8000)
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
             alex_restored = get_scale_metrics(page)
             assert alex_restored["datasetScale"] == "large"
             assert abs(alex_restored["rootPx"] - 20.0) < 0.1
@@ -452,17 +454,17 @@ def main() -> None:
                 page.locator("#display-size-popover").wait_for(state="detached", timeout=3000)
 
                 # BottomNav tabs are unclipped at 125%
-                for tab_id in ("log", "overview", "spending", "recurring", "history"):
+                for tab_id in ("overview", "log", "spending", "recurring", "history"):
                     btn = page.locator(f"#nav-tab-{tab_id}")
                     assert_box_within_viewport(btn, 375, f"mobile-{theme_name}-bottom-{tab_id}")
 
                 # Check all 5 tabs at 125%
-                for tab_id in ("log", "overview", "spending", "recurring", "history"):
+                for tab_id in ("overview", "log", "spending", "recurring", "history"):
                     page.locator(f"#nav-tab-{tab_id}").click()
                     page.wait_for_timeout(120)
                     assert_no_horizontal_overflow(page, f"mobile-{theme_name}-{tab_id}-125")
 
-                # Overview currency tabular-nums & split check
+                # Overview currency tabular-nums, Savings toggle & split check
                 page.locator("#nav-tab-overview").click()
                 assert page.evaluate(
                     "() => getComputedStyle(document.querySelector('#overview-leftover-hero')).fontVariantNumeric"
@@ -470,6 +472,19 @@ def main() -> None:
                 assert page.evaluate(
                     "() => getComputedStyle(document.querySelector('#bucket-income p')).fontVariantNumeric"
                 ) == "tabular-nums"
+                assert_box_within_viewport(
+                    page.locator("#overview-include-savings-toggle"),
+                    375,
+                    f"mobile-{theme_name}-savings-toggle",
+                )
+                assert page.locator("#overview-leftover-hero").inner_text().strip() == "+$2,155.05"
+                page.locator("#overview-include-savings-toggle").click()
+                assert page.locator("#overview-include-savings-toggle").get_attribute("aria-checked") == "false"
+                assert page.locator("#overview-leftover-hero").inner_text().strip() == "+$2,605.05"
+                assert_no_horizontal_overflow(page, f"mobile-{theme_name}-overview-toggle-off")
+                page.locator("#overview-include-savings-toggle").click()
+                assert page.locator("#overview-include-savings-toggle").get_attribute("aria-checked") == "true"
+                assert page.locator("#overview-leftover-hero").inner_text().strip() == "+$2,155.05"
                 assert page.locator("#split-expenses").is_visible()
                 assert_no_horizontal_overflow(page, f"mobile-{theme_name}-overview-detail")
 
@@ -538,7 +553,9 @@ def main() -> None:
                 page.keyboard.press("Escape")
                 page.locator("#display-size-popover").wait_for(state="detached", timeout=3000)
 
-                for tab_id in ("log", "overview", "spending", "recurring", "history"):
+                first_header_tab_id = page.locator("nav[aria-label='Primary navigation'] button").first.get_attribute("id")
+                assert first_header_tab_id == "header-tab-overview", f"Expected Overview first in header nav, got {first_header_tab_id}"
+                for tab_id in ("overview", "log", "spending", "recurring", "history"):
                     btn = page.locator(f"#header-tab-{tab_id}")
                     assert_box_within_viewport(btn, vp["width"], f"{vp_name}-header-{tab_id}-125")
                     btn.click()
@@ -552,11 +569,17 @@ def main() -> None:
 
             browser.close()
     finally:
-        proc.terminate()
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            proc.kill()
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
 
 
 if __name__ == "__main__":

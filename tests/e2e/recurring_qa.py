@@ -1,5 +1,6 @@
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -48,6 +49,7 @@ def main() -> None:
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        start_new_session=True,
     )
 
     try:
@@ -168,6 +170,12 @@ def main() -> None:
             page.on("pageerror", lambda err: page_errors.append(str(err)))
 
             page.goto(PREVIEW_URL, wait_until="domcontentloaded")
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
+            assert page.locator("#nav-tab-overview").get_attribute("aria-current") == "page"
+            first_mobile_tab_id = page.locator("nav[aria-label='Mobile navigation'] button").first.get_attribute("id")
+            assert first_mobile_tab_id == "nav-tab-overview", f"Expected Overview first in mobile nav, got {first_mobile_tab_id}"
+            assert page.locator("#header-version-badge").inner_text().strip() == "v1.9"
+            page.locator("#nav-tab-log").click()
             page.locator("#log-amount-input").wait_for(timeout=8000)
 
             # Verify existing Savings tab in Log tab is not duplicated
@@ -256,7 +264,7 @@ def main() -> None:
             # Scenario C: Date rollovers across short month Feb 2026 & reload duplicate check
             state["today"] = "2026-02-28"
             page.reload(wait_until="domcontentloaded")
-            page.locator("#log-amount-input").wait_for(timeout=8000)
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
             page.wait_for_function(
                 """() => true""",
             )
@@ -276,7 +284,7 @@ def main() -> None:
 
             # Reload again on same day -> zero duplicates
             page.reload(wait_until="domcontentloaded")
-            page.locator("#log-amount-input").wait_for(timeout=8000)
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
             page.wait_for_timeout(300)
             assert len(state["transactions"]) == tx_count_after_feb, "Reload generated duplicate entries!"
             print("PASS: Scenario C - Short month Feb 28 rollover & reload duplicate prevention verified")
@@ -295,8 +303,8 @@ def main() -> None:
             # Open/reload both simultaneously
             page.reload(wait_until="domcontentloaded")
             phone2.goto(PREVIEW_URL, wait_until="domcontentloaded")
-            page.locator("#log-amount-input").wait_for(timeout=8000)
-            phone2.locator("#log-amount-input").wait_for(timeout=8000)
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
+            phone2.locator("#overview-leftover-hero").wait_for(timeout=8000)
             page.wait_for_timeout(500)
 
             # Expected Mar additions:
@@ -403,7 +411,7 @@ def main() -> None:
             assert f"recurring_{domain_rule['id']}_2026-04-30" in state["transactions"]
 
             # Navigate to Overview and step back to February 2026 (2026-02)
-            # Feb 2026 has: Income 6400 (2x 3200), Expense 2200, Normal Savings 600 (4x 150), Pre-tax 500 -> Leftover +3600
+            # Feb 2026 has: Income 6400 (2x 3200), Expense 2200, Normal Savings 600 (4x 150), Pre-tax 500 -> Leftover +3600 (ON) / +4200 (OFF)
             page.locator("#nav-tab-overview").click()
             page.locator("#month-prev-btn").click()  # Mar 2026
             page.locator("#month-prev-btn").click()  # Feb 2026
@@ -412,13 +420,42 @@ def main() -> None:
             assert page.locator("#bucket-expenses").get_by_text("$2,200.00").is_visible()
             assert page.locator("#bucket-savings").get_by_text("$600.00").is_visible()
             assert page.locator("#bucket-savings").get_by_text("+ $500.00 pre-tax").is_visible()
-            assert page.locator("#overview-leftover-hero").get_by_text("+$3,600.00").is_visible()
 
-            # Spending tab (still Feb 2026): Total Spent is $2,200.00 (Savings excluded!)
+            # Default ON state: Savings included, Pre-tax retirement excluded
+            toggle = page.locator("#overview-include-savings-toggle")
+            assert toggle.get_attribute("aria-checked") == "true"
+            assert page.locator("#overview-leftover-hero").inner_text().strip() == "+$3,600.00"
+            assert page.locator("#bucket-leftover").get_by_text("+$3,600.00").is_visible()
+            assert page.locator("#overview-leftover-rate").inner_text().strip() == "56% left"
+            assert "excl. $500.00 pre-tax" in page.locator("#overview-leftover-formula").inner_text()
+            assert page.locator("#savings-pretax-note").is_visible()
+
+            # Toggle OFF: entire Savings bucket excluded, Pre-tax retirement stays excluded
+            toggle.click()
+            assert toggle.get_attribute("aria-checked") == "false"
+            assert page.locator("#overview-leftover-hero").inner_text().strip() == "+$4,200.00"
+            assert page.locator("#bucket-leftover").get_by_text("+$4,200.00").is_visible()
+            assert page.locator("#overview-leftover-rate").inner_text().strip() == "66% left"
+            assert page.locator("#overview-leftover-formula").inner_text().strip() == "Income − Expenses (Savings excluded)"
+            assert page.locator("#bucket-savings").get_by_text("$600.00").is_visible()
+            assert page.locator("#bucket-savings").get_by_text("+ $500.00 pre-tax").is_visible()
+            assert page.locator("#bucket-savings-excluded-note").is_visible()
+            assert page.locator("#savings-pretax-note").is_visible()
+
+            # Switch to Spending tab (still Feb 2026, Total Spent $2,200.00) and back -> toggle stays OFF
             page.locator("#nav-tab-spending").click()
             assert page.get_by_text("$2,200.00").first.is_visible()
             page.locator("#spending-cat-housing-bills").click()
             assert page.get_by_text("Apartment Rent").first.is_visible()
+
+            page.locator("#nav-tab-overview").click()
+            assert toggle.get_attribute("aria-checked") == "false"
+            assert page.locator("#overview-leftover-hero").inner_text().strip() == "+$4,200.00"
+
+            # Toggle back ON -> returns to +$3,600.00 (Pre-tax $500 still excluded)
+            toggle.click()
+            assert toggle.get_attribute("aria-checked") == "true"
+            assert page.locator("#overview-leftover-hero").inner_text().strip() == "+$3,600.00"
 
             # History tab: recurring entries have recurring-entry-icon, manual entry does not
             page.locator("#nav-tab-history").click()
@@ -506,7 +543,7 @@ def main() -> None:
             # Advance today to 2026-05-07 -> next weekly occurrence logs cleanly without duplicating 2026-04-30
             state["today"] = "2026-05-07"
             page.reload(wait_until="domcontentloaded")
-            page.locator("#log-amount-input").wait_for(timeout=8000)
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
             expected_may7_id = f"recurring_{new_groceries_rule['id']}_2026-05-07"
             deadline = time.time() + 5.0
             while expected_may7_id not in state["transactions"] and time.time() < deadline:
@@ -522,6 +559,8 @@ def main() -> None:
             assert len(linked_groceries_txs) == 2
 
             # G2: Past-dated manual entry conversion (2026-02-10 converted on 2026-05-07 -> no backfill)
+            page.locator("#nav-tab-log").click()
+            page.locator("#log-amount-input").wait_for(timeout=5000)
             page.locator("#log-type-expense").click()
             page.locator("#log-amount-input").fill("40")
             page.locator("#pill-health").click()
@@ -696,7 +735,7 @@ def main() -> None:
             # Advance today to 2026-05-10 -> new auto-logged occurrence uses sokolovadi93, prior stays Alex
             state["today"] = "2026-05-10"
             page.reload(wait_until="domcontentloaded")
-            page.locator("#log-amount-input").wait_for(timeout=8000)
+            page.locator("#overview-leftover-hero").wait_for(timeout=8000)
             expected_gym_may10_id = f"recurring_{gym_rule['id']}_2026-05-10"
             deadline = time.time() + 5.0
             while expected_gym_may10_id not in state["transactions"] and time.time() < deadline:
@@ -718,7 +757,7 @@ def main() -> None:
                 is_dark = page.evaluate("() => document.documentElement.classList.contains('dark')")
                 assert is_dark == expect_dark, f"Expected dark={expect_dark} for {theme_name}"
 
-                for tab_id in ("log", "overview", "spending", "recurring", "history"):
+                for tab_id in ("overview", "log", "spending", "recurring", "history"):
                     page.locator(f"#nav-tab-{tab_id}").click()
                     page.wait_for_timeout(120)
                     assert_no_horizontal_overflow(page, f"mobile-{theme_name}-{tab_id}")
@@ -750,10 +789,15 @@ def main() -> None:
             # Tablet & Desktop layout check
             for vp_name, vp in [("tablet", {"width": 768, "height": 1024}), ("desktop", {"width": 1280, "height": 800})]:
                 page.set_viewport_size(vp)
-                for tab_id in ("log", "overview", "spending", "recurring", "history"):
+                first_header_tab_id = page.locator("nav[aria-label='Primary navigation'] button").first.get_attribute("id")
+                assert first_header_tab_id == "header-tab-overview", f"Expected Overview first in header nav, got {first_header_tab_id}"
+                for tab_id in ("overview", "log", "spending", "recurring", "history"):
                     page.locator(f"#header-tab-{tab_id}").click()
                     page.wait_for_timeout(100)
                     assert_no_horizontal_overflow(page, f"{vp_name}-{tab_id}")
+                page.locator("#header-brand-home-btn").click()
+                page.locator("#overview-leftover-hero").wait_for(timeout=3000)
+                assert page.locator("#header-tab-overview").get_attribute("aria-current") == "page"
 
             assert len(firebase_requests) == 0, f"Unexpected Firebase/Google requests: {firebase_requests}"
             assert len(console_errors) == 0, f"Console errors observed: {console_errors}"
@@ -762,11 +806,17 @@ def main() -> None:
 
             browser.close()
     finally:
-        proc.terminate()
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            proc.kill()
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
 
 
 if __name__ == "__main__":

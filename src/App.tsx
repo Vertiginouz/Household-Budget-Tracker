@@ -65,6 +65,10 @@ import {
   type RecurringConversionSchedule,
 } from './utils/recurring'
 import {
+  DEFAULT_HOME_TAB,
+  DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER,
+} from './utils/overview'
+import {
   normalizeCategoryLimits,
   normalizeExpenseCategory,
 } from './utils/spending'
@@ -115,8 +119,10 @@ export function App() {
   const mockActive = isMockModeActive()
   const { theme, setTheme } = useTheme()
   const appUpdate = useAppUpdate()
-  const [activeTab, setActiveTab] = useState<TabId>('overview')
+  const [activeTab, setActiveTab] = useState<TabId>(DEFAULT_HOME_TAB)
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey)
+  const [includeSavingsInLeftover, setIncludeSavingsInLeftover] =
+    useState<boolean>(DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER)
 
   // Auth state
   const [authLoading, setAuthLoading] = useState<boolean>(
@@ -188,6 +194,8 @@ export function App() {
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       if (!fbUser) {
         setUser(null)
+        setActiveTab(DEFAULT_HOME_TAB)
+        setIncludeSavingsInLeftover(DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER)
         setTransactions([])
         setRecurringRules([])
         setTxLoaded(false)
@@ -666,6 +674,8 @@ export function App() {
   }
 
   const handleSignOut = () => {
+    setActiveTab(DEFAULT_HOME_TAB)
+    setIncludeSavingsInLeftover(DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER)
     if (!auth) return
     void signOut(auth)
   }
@@ -769,6 +779,8 @@ export function App() {
             recurringRules={recurringRules}
             selectedMonth={selectedMonth}
             onMonthChange={setSelectedMonth}
+            includeSavingsInLeftover={includeSavingsInLeftover}
+            onIncludeSavingsInLeftoverChange={setIncludeSavingsInLeftover}
           />
         )}
 
