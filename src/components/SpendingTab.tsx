@@ -168,7 +168,7 @@ export function SpendingTab({
 
               {/* Center readout */}
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-400">
+                <span className="text-[0.6875rem] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-400">
                   {expandedData ? expandedData.meta.label : 'Total Spent'}
                 </span>
                 <span className="mt-0.5 text-xl font-bold tracking-tight text-slate-900 tabular-nums md:text-2xl dark:text-slate-50">
@@ -177,7 +177,7 @@ export function SpendingTab({
                   )}
                 </span>
                 {expandedData && totalSpending > 0 && (
-                  <span className="mt-0.5 text-[11px] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                  <span className="mt-0.5 text-[0.6875rem] font-semibold text-slate-500 tabular-nums dark:text-slate-400">
                     {expandedData.pct.toFixed(1)}% of total
                   </span>
                 )}
@@ -226,7 +226,7 @@ export function SpendingTab({
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Categories
             </h2>
-            <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+            <span className="text-[0.6875rem] font-medium text-slate-400 dark:text-slate-500">
               Tap a category to inspect
             </span>
           </div>
@@ -301,7 +301,7 @@ export function SpendingTab({
 
                     <div className="flex shrink-0 items-center gap-2">
                       <span
-                        className={`text-[15px] font-bold tabular-nums ${
+                        className={`text-[0.9375rem] font-bold tabular-nums ${
                           isOverLimit
                             ? 'text-rose-500'
                             : 'text-slate-900 dark:text-slate-50'
@@ -334,7 +334,7 @@ export function SpendingTab({
                         type="button"
                         onClick={(e) => startEditingLimit(e, meta.id, limit)}
                         title="Set monthly target limit"
-                        className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700/70 dark:hover:text-slate-200 cursor-pointer"
+                        className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700/70 dark:hover:text-slate-200 cursor-pointer"
                       >
                         <SlidersHorizontal className="h-3 w-3" />
                         <span>{limit ? 'Limit' : 'Set limit'}</span>
@@ -420,7 +420,7 @@ export function SpendingTab({
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
-                                  <p className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-100">
+                                  <p className="truncate text-[0.8125rem] font-medium text-slate-800 dark:text-slate-100">
                                     {tx.note || tx.category}
                                   </p>
                                   {isRecurring && (
@@ -430,10 +430,10 @@ export function SpendingTab({
                                     />
                                   )}
                                 </div>
-                                <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="mt-0.5 flex items-center gap-2 text-[0.6875rem] text-slate-500 dark:text-slate-400">
                                   <span>{formatShortDate(tx.date)}</span>
                                   <span
-                                    className={`rounded-full px-1.5 py-0.25 text-[10px] font-semibold ${
+                                    className={`rounded-full px-1.5 py-0.25 text-[0.625rem] font-semibold ${
                                       getMemberTone(tx.loggedByEmail) ===
                                       'primary'
                                         ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
@@ -447,7 +447,7 @@ export function SpendingTab({
                                   </span>
                                 </div>
                               </div>
-                              <span className="shrink-0 text-[13px] font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                              <span className="shrink-0 text-[0.8125rem] font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                                 {formatCurrency(tx.amount)}
                               </span>
                             </li>

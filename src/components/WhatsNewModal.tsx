@@ -76,7 +76,7 @@ export function WhatsNewModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-[22px] border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-[#1E293B]"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[22px] border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-[#1E293B]"
       >
         {/* Header */}
         <div className="mb-4 flex items-center justify-between gap-3">
@@ -93,7 +93,7 @@ export function WhatsNewModal({
                   ? `Updated to ${formatVersion(currentVersion)}`
                   : "What's New"}
               </h2>
-              <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+              <p className="text-[0.6875rem] font-medium text-slate-400 dark:text-slate-500">
                 Running {formatVersion(currentVersion)}
                 {displayDate ? ` · ${formatReleaseDate(displayDate)}` : ''}
               </p>
@@ -121,7 +121,7 @@ export function WhatsNewModal({
                     : 'A newer version is ready'}
                 </p>
                 {remoteUpdate?.changelog && (
-                  <p className="mt-0.5 line-clamp-2 text-[11px] text-indigo-700/80 first-letter:uppercase dark:text-indigo-300/80">
+                  <p className="mt-0.5 line-clamp-2 text-[0.6875rem] text-indigo-700/80 first-letter:uppercase dark:text-indigo-300/80">
                     {remoteUpdate.changelog}
                   </p>
                 )}
@@ -147,7 +147,7 @@ export function WhatsNewModal({
                 {formatVersion(currentVersion)}
               </span>
               {displayDate && (
-                <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                <span className="text-[0.6875rem] font-medium text-slate-400 dark:text-slate-500">
                   {formatReleaseDate(displayDate)}
                 </span>
               )}
@@ -198,7 +198,7 @@ export function WhatsNewModal({
                           {formatVersion(entry.version)}
                         </span>
                         {entry.date && (
-                          <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                          <span className="text-[0.6875rem] text-slate-400 dark:text-slate-500">
                             {formatReleaseDate(entry.date)}
                           </span>
                         )}

@@ -148,7 +148,7 @@ export function RecurringTab({
                     </h3>
                   </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${group.badgeClass}`}
+                    className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold tabular-nums ${group.badgeClass}`}
                   >
                     {groupRules.length}
                   </span>
@@ -197,12 +197,12 @@ export function RecurringTab({
                                     {rule.note || rule.category}
                                   </p>
                                   {rule.paused && (
-                                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[0.625rem] font-semibold text-amber-700 dark:text-amber-300">
                                       Paused
                                     </span>
                                   )}
                                   {!rule.paused && ended && (
-                                    <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                                    <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[0.625rem] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                                       Ended
                                     </span>
                                   )}
@@ -228,7 +228,7 @@ export function RecurringTab({
                           </div>
 
                           {/* Metadata chips: Frequency, Next due date, End date, Creator */}
-                          <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.6875rem] text-slate-500 dark:text-slate-400">
                             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                               <Repeat className="h-3 w-3 text-slate-400" />
                               {formatFrequencyLabel(
@@ -263,7 +263,7 @@ export function RecurringTab({
                                 .toLowerCase()}
                               data-member-tone={creatorTone}
                               title={rule.createdByEmail}
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              className={`rounded-full px-2 py-0.5 text-[0.625rem] font-semibold ${
                                 creatorTone === 'primary'
                                   ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
                                   : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'

@@ -84,4 +84,6 @@ export type CategoryLimits = Partial<Record<ExpenseCategory, number>>
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 
+export type UiScale = 'default' | 'comfortable' | 'large'
+
 export type TabId = 'log' | 'overview' | 'spending' | 'recurring' | 'history'

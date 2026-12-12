@@ -3,6 +3,22 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  html {
+    font-size: 100%;
+  }
+
+  html[data-ui-scale='default'] {
+    font-size: 100%;
+  }
+
+  html[data-ui-scale='comfortable'] {
+    font-size: 112.5%;
+  }
+
+  html[data-ui-scale='large'] {
+    font-size: 125%;
+  }
+
   :root {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;

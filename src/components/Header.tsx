@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Check,
   Clock,
   LogOut,
   Monitor,
@@ -11,13 +12,17 @@ import {
   Wallet,
   WifiOff,
 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { getShortName } from '../lib/firebase'
-import type { HouseholdUser, TabId, ThemeMode } from '../types'
+import type { HouseholdUser, TabId, ThemeMode, UiScale } from '../types'
+import { getUiScaleMeta, UI_SCALE_OPTIONS } from '../utils/uiScale'
 import { formatVersion } from '../utils/version'
 
 interface HeaderProps {
   theme: ThemeMode
   onThemeChange: (mode: ThemeMode) => void
+  uiScale: UiScale
+  onUiScaleChange: (scale: UiScale) => void
   activeTab: TabId
   onTabChange: (tab: TabId) => void
   user: HouseholdUser
@@ -45,6 +50,8 @@ const NAV_TABS: { id: TabId; label: string; icon: typeof PlusCircle }[] = [
 export function Header({
   theme,
   onThemeChange,
+  uiScale,
+  onUiScaleChange,
   activeTab,
   onTabChange,
   user,
@@ -55,18 +62,49 @@ export function Header({
   onSignOut,
 }: HeaderProps) {
   const shortName = getShortName(user.displayName, user.email)
+  const currentScaleMeta = getUiScaleMeta(uiScale)
+  const [scaleMenuOpen, setScaleMenuOpen] = useState(false)
+  const scaleMenuContainerRef = useRef<HTMLDivElement | null>(null)
+  const scaleTriggerRef = useRef<HTMLButtonElement | null>(null)
+
+  useEffect(() => {
+    if (!scaleMenuOpen) return
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (
+        scaleMenuContainerRef.current &&
+        !scaleMenuContainerRef.current.contains(e.target as Node)
+      ) {
+        setScaleMenuOpen(false)
+      }
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setScaleMenuOpen(false)
+        scaleTriggerRef.current?.focus()
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [scaleMenuOpen])
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-[#F8FAFC]/85 backdrop-blur-md transition-colors duration-200 dark:border-slate-800/80 dark:bg-[#090D16]/85">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-1.5 gap-y-2 px-3 py-2.5 sm:gap-x-2 sm:px-6 sm:py-3 lg:flex-nowrap lg:px-8">
         {/* Brand */}
-        <div className="flex shrink-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20 dark:bg-indigo-500">
-            <Wallet className="h-4.5 w-4.5" strokeWidth={2.2} />
+        <div className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20 sm:h-9 sm:w-9 dark:bg-indigo-500">
+            <Wallet className="h-4 w-4 sm:h-4.5 sm:w-4.5" strokeWidth={2.2} />
           </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-50 leading-tight">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1 sm:gap-1.5">
+              <h1 className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-slate-50 leading-tight">
                 Hearth
               </h1>
               <button
@@ -78,7 +116,7 @@ export function Header({
                     ? `Version ${formatVersion(appVersion)} — Update available! Tap for details`
                     : `Version ${formatVersion(appVersion)} — Tap to view What's New`
                 }
-                className="relative inline-flex items-center gap-1 rounded-full border border-slate-200/90 bg-slate-100/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 transition-colors hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-400 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300 cursor-pointer"
+                className="relative inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200/90 bg-slate-100/90 px-1.5 py-0.5 text-[0.625rem] font-semibold text-slate-500 transition-colors hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-400 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300 cursor-pointer"
               >
                 <span>{formatVersion(appVersion)}</span>
                 {hasUpdate && (
@@ -91,14 +129,14 @@ export function Header({
               {!isOnline && (
                 <span
                   title="Offline mode — new entries will sync automatically when you're back online"
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[0.625rem] font-semibold text-amber-600 dark:text-amber-400"
                 >
                   <WifiOff className="h-2.5 w-2.5" />
                   Offline
                 </span>
               )}
             </div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+            <p className="truncate text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400 leading-tight">
               {shortName}
             </p>
           </div>
@@ -107,7 +145,7 @@ export function Header({
         {/* Inline Top Navigation for Foldable / Tablet / Desktop (md+) */}
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-0.5 rounded-full border border-slate-200 bg-slate-100/90 p-1 md:flex lg:gap-1 dark:border-slate-700/80 dark:bg-slate-800/90"
+          className="hidden items-center gap-0.5 rounded-full border border-slate-200 bg-slate-100/90 p-1 md:order-3 md:flex md:w-full md:justify-center lg:order-2 lg:w-auto lg:gap-1 dark:border-slate-700/80 dark:bg-slate-800/90"
         >
           {NAV_TABS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id
@@ -131,8 +169,34 @@ export function Header({
           })}
         </nav>
 
-        {/* Right Controls: Theme Switcher + Sign Out */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Right Controls: Display Size + Theme Switcher + Sign Out */}
+        <div
+          ref={scaleMenuContainerRef}
+          className="flex shrink-0 items-center gap-1 sm:gap-2 md:order-2 lg:order-3"
+        >
+          <button
+            ref={scaleTriggerRef}
+            type="button"
+            id="header-display-size-btn"
+            aria-label="Display size"
+            aria-expanded={scaleMenuOpen}
+            aria-controls="display-size-popover"
+            title={`Display size: ${currentScaleMeta.label} (${currentScaleMeta.percentLabel})`}
+            onClick={() => setScaleMenuOpen((prev) => !prev)}
+            className={`flex h-7 w-7 items-center justify-center rounded-full border text-[0.6875rem] font-bold tracking-tight transition-colors sm:h-8 sm:w-auto sm:gap-1 sm:px-2.5 cursor-pointer ${
+              uiScale !== 'default'
+                ? 'border-indigo-500/40 bg-indigo-500/12 text-indigo-600 dark:border-indigo-400/40 dark:bg-indigo-500/20 dark:text-indigo-300'
+                : 'border-slate-200 bg-slate-100/90 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300'
+            }`}
+          >
+            <span>Aa</span>
+            {uiScale !== 'default' && (
+              <span className="hidden text-[0.625rem] font-semibold sm:inline">
+                {currentScaleMeta.percentLabel}
+              </span>
+            )}
+          </button>
+
           <div
             role="radiogroup"
             aria-label="Color theme"
@@ -150,14 +214,14 @@ export function Header({
                   aria-label={`${label} theme`}
                   title={`${label} mode`}
                   onClick={() => onThemeChange(id)}
-                  className={`flex items-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-medium transition-all duration-200 sm:px-2.5 cursor-pointer ${
+                  className={`flex items-center gap-1 rounded-full px-1 py-1 text-[0.6875rem] font-medium transition-all duration-200 sm:px-2 sm:py-1.5 xl:px-2.5 cursor-pointer ${
                     active
                       ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-50'
                       : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" strokeWidth={2} />
-                  <span className="hidden lg:inline">{label}</span>
+                  <span className="hidden xl:inline">{label}</span>
                 </button>
               )
             })}
@@ -169,10 +233,96 @@ export function Header({
             onClick={onSignOut}
             title={`Sign out (${user.email})`}
             aria-label="Sign out"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-slate-100/90 text-slate-500 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-400 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-slate-100/90 text-slate-500 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 sm:h-8 sm:w-8 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-400 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
           </button>
+
+          {scaleMenuOpen && (
+            <div
+              id="display-size-popover"
+              role="dialog"
+              aria-label="Display size settings"
+              className="absolute right-3 top-full z-50 mt-1.5 w-[min(17.5rem,calc(100vw-1.5rem))] rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl sm:right-6 lg:right-8 dark:border-slate-700 dark:bg-[#1E293B]"
+            >
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-50">
+                    Display Size
+                  </p>
+                  <p className="text-[0.625rem] text-slate-400 dark:text-slate-500">
+                    Saved on this device for your account only
+                  </p>
+                </div>
+                <span
+                  id="display-size-current-pct"
+                  className="shrink-0 rounded-full bg-indigo-500/12 px-2 py-0.5 text-[0.625rem] font-semibold text-indigo-600 tabular-nums dark:bg-indigo-500/20 dark:text-indigo-300"
+                >
+                  {currentScaleMeta.percentLabel}
+                </span>
+              </div>
+
+              <div
+                role="radiogroup"
+                aria-label="Display size"
+                className="space-y-1.5"
+              >
+                {UI_SCALE_OPTIONS.map((opt) => {
+                  const active = uiScale === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      id={`ui-scale-btn-${opt.id}`}
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => onUiScaleChange(opt.id)}
+                      className={`flex w-full items-center justify-between gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-500/18 dark:ring-indigo-400/30'
+                          : 'border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100/80 dark:border-slate-700 dark:bg-slate-900/50 dark:hover:border-slate-600 dark:hover:bg-slate-800/70'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`text-xs font-semibold ${
+                              active
+                                ? 'text-indigo-700 dark:text-indigo-200'
+                                : 'text-slate-900 dark:text-slate-100'
+                            }`}
+                          >
+                            {opt.label}
+                          </span>
+                          <span className="text-[0.625rem] font-medium text-slate-400 tabular-nums dark:text-slate-500">
+                            {opt.percentLabel}
+                          </span>
+                        </div>
+                        <p className="truncate text-[0.625rem] text-slate-500 dark:text-slate-400">
+                          {opt.description}
+                        </p>
+                      </div>
+                      {active && (
+                        <Check
+                          className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-300"
+                          strokeWidth={2.6}
+                        />
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="mt-2.5 flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/90 px-3 py-2 text-xs dark:border-slate-700/70 dark:bg-slate-900/45">
+                <span className="text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400">
+                  Preview
+                </span>
+                <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                  $1,250.00 · Groceries
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

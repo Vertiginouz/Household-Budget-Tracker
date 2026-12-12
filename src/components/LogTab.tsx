@@ -322,7 +322,7 @@ export function LogTab({
           id="log-confirm-popup"
           role="status"
           aria-live="polite"
-          className={`pointer-events-none fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-500/30 bg-slate-900/95 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition-all duration-300 md:bottom-8 dark:border-emerald-400/30 dark:bg-slate-800/95 ${
+          className={`pointer-events-none fixed bottom-24 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-500/30 bg-slate-900/95 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition-all duration-300 md:bottom-8 dark:border-emerald-400/30 dark:bg-slate-800/95 ${
             popup.visible
               ? 'translate-y-0 opacity-100'
               : 'translate-y-1.5 opacity-0'
@@ -331,7 +331,7 @@ export function LogTab({
           <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
             <Check className="h-2.5 w-2.5" strokeWidth={3} />
           </span>
-          <span className="whitespace-nowrap">{popup.message}</span>
+          <span className="truncate">{popup.message}</span>
         </div>
       )}
 
@@ -454,7 +454,7 @@ export function LogTab({
                         setSavingsCategory(item.id as SavingsCategory)
                       }
                     }}
-                    className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+                    className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer ${
                       isSelected
                         ? type === 'income'
                           ? 'border-emerald-500 bg-emerald-500 text-white shadow-xs shadow-emerald-500/20'
@@ -549,7 +549,7 @@ export function LogTab({
 
           {/* Make Recurring Card */}
           <div className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors ${
@@ -580,7 +580,7 @@ export function LogTab({
                     type="button"
                     id="log-manage-recurring-btn"
                     onClick={() => onNavigate('recurring')}
-                    className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-indigo-500/12 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-300 cursor-pointer"
+                    className="rounded-full bg-slate-100 px-2.5 py-1 text-[0.6875rem] font-semibold text-slate-600 transition-colors hover:bg-indigo-500/12 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-500/20 dark:hover:text-indigo-300 cursor-pointer"
                   >
                     Manage ({recurringCount})
                   </button>
@@ -646,7 +646,7 @@ export function LogTab({
                             {opt.label}
                           </span>
                           {opt.hint && (
-                            <span className="text-[10px] opacity-75">
+                            <span className="text-[0.625rem] opacity-75">
                               {opt.hint}
                             </span>
                           )}
@@ -681,7 +681,7 @@ export function LogTab({
                       ))}
                     </select>
                     {dayOfMonth >= 29 && (
-                      <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="mt-1.5 text-[0.6875rem] text-slate-500 dark:text-slate-400">
                         Shorter months automatically log on their last day
                         (e.g., Feb 28).
                       </p>
@@ -723,7 +723,7 @@ export function LogTab({
                           type="button"
                           onClick={() => setEndDate('')}
                           aria-label="Clear end date"
-                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                          className="inline-flex items-center gap-0.5 text-[0.6875rem] font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                         >
                           <X className="h-3 w-3" />
                           Clear
@@ -758,7 +758,7 @@ export function LogTab({
             type="submit"
             id="log-submit-btn"
             disabled={!canSubmit}
-            className={`w-full rounded-2xl py-3.5 text-[15px] font-semibold text-white shadow-sm transition-all duration-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer ${
+            className={`w-full rounded-2xl py-3.5 text-[0.9375rem] font-semibold text-white shadow-sm transition-all duration-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer ${
               type === 'income'
                 ? 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/20'
                 : type === 'savings'
@@ -798,7 +798,7 @@ export function LogTab({
                 {isPositive ? '+' : '-'}
                 {formatCurrency(Math.abs(monthLeftover))}
               </p>
-              <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+              <p className="text-[0.6875rem] font-medium text-slate-400 dark:text-slate-500">
                 Leftover
               </p>
             </div>
@@ -815,7 +815,7 @@ export function LogTab({
 
           <div className="mt-4 grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-900/50">
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400">
                 Income
               </span>
               <p className="mt-0.5 truncate text-sm font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
@@ -823,7 +823,7 @@ export function LogTab({
               </p>
             </div>
             <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-900/50">
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400">
                 Expenses
               </span>
               <p className="mt-0.5 truncate text-sm font-bold text-slate-900 tabular-nums dark:text-slate-50">
@@ -831,7 +831,7 @@ export function LogTab({
               </p>
             </div>
             <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-900/50">
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400">
                 Savings
               </span>
               <p className="mt-0.5 truncate text-sm font-bold text-violet-600 tabular-nums dark:text-violet-400">
@@ -841,7 +841,7 @@ export function LogTab({
           </div>
 
           <div className="mt-4">
-            <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <div className="mb-1.5 flex items-center justify-between text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400">
               <span>Allocated (Expenses + Savings)</span>
               <span className="tabular-nums">{allocatedRatio}% of income</span>
             </div>
@@ -902,7 +902,7 @@ export function LogTab({
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1">
-                          <p className="truncate text-[13px] font-medium text-slate-900 dark:text-slate-100">
+                          <p className="truncate text-[0.8125rem] font-medium text-slate-900 dark:text-slate-100">
                             {tx.note || tx.category}
                           </p>
                           {isAutoRecurring && (
@@ -912,14 +912,14 @@ export function LogTab({
                             />
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                        <p className="text-[0.6875rem] text-slate-400 dark:text-slate-500">
                           {formatShortDate(tx.date)} ·{' '}
                           {getShortName(tx.loggedByName, tx.loggedByEmail)}
                         </p>
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 text-[13px] font-semibold tabular-nums ${
+                      className={`shrink-0 text-[0.8125rem] font-semibold tabular-nums ${
                         isIncome
                           ? 'text-emerald-600 dark:text-emerald-400'
                           : isSavings

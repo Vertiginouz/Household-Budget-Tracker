@@ -60,7 +60,7 @@ export function MemberPicker({
             >
               <span
                 className={`flex shrink-0 items-center justify-center rounded-full font-bold text-white ${
-                  compact ? 'h-6 w-6 text-[11px]' : 'h-7 w-7 text-xs'
+                  compact ? 'h-6 w-6 text-[0.6875rem]' : 'h-7 w-7 text-xs'
                 } ${isPrimary ? 'bg-indigo-500' : 'bg-teal-500'}`}
               >
                 {member.shortName.charAt(0).toUpperCase()}
@@ -91,7 +91,7 @@ export function MemberPicker({
                   )}
                 </div>
                 <p
-                  className="truncate text-[10px] text-slate-400 dark:text-slate-500"
+                  className="truncate text-[0.625rem] text-slate-400 dark:text-slate-500"
                   title={member.email}
                 >
                   {member.email}

@@ -250,7 +250,7 @@ export function EditRecurringModal({
               })}
             </div>
             {type === 'savings' && isExcludedFromLeftover(category) && (
-              <p className="mt-2 text-[11px] text-amber-600 dark:text-amber-400">
+              <p className="mt-2 text-[0.6875rem] text-amber-600 dark:text-amber-400">
                 Included in Savings, excluded from Leftover calculations.
               </p>
             )}
@@ -354,7 +354,7 @@ export function EditRecurringModal({
                   <button
                     type="button"
                     onClick={() => setEndDate('')}
-                    className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                    className="text-[0.6875rem] font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                   >
                     Clear
                   </button>
@@ -386,7 +386,7 @@ export function EditRecurringModal({
             onSelect={(member) => setSelectedMemberEmail(member.email)}
           />
 
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">
+          <p className="text-[0.6875rem] text-slate-400 dark:text-slate-500">
             Updates apply to future entries only; past logged entries stay
             unchanged.
           </p>

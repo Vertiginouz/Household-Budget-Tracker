@@ -217,7 +217,7 @@ export function AuthGate({
             <span>{signingIn ? 'Signing in…' : 'Continue with Google'}</span>
           </button>
 
-          <div className="mt-5 flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
+          <div className="mt-5 flex items-center justify-center gap-1.5 text-[0.6875rem] font-medium text-slate-400 dark:text-slate-500">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
             <span>Private household access · Offline ready</span>
             {appVersion && (

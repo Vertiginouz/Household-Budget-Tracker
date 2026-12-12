@@ -30,6 +30,7 @@ import { WhatsNewModal } from './components/WhatsNewModal'
 import { DEFAULT_CATEGORY_LIMITS } from './data/categories'
 import { useAppUpdate } from './hooks/useAppUpdate'
 import { useTheme } from './hooks/useTheme'
+import { useUiScale } from './hooks/useUiScale'
 import {
   auth,
   db,
@@ -120,6 +121,7 @@ export function App() {
   const [user, setUser] = useState<HouseholdUser | null>(() =>
     mockActive ? getMockUser() : null
   )
+  const { uiScale, setUiScale } = useUiScale(user?.email)
   const [unauthorizedEmail, setUnauthorizedEmail] = useState<string | null>(
     null
   )
@@ -721,6 +723,8 @@ export function App() {
       <Header
         theme={theme}
         onThemeChange={setTheme}
+        uiScale={uiScale}
+        onUiScaleChange={setUiScale}
         activeTab={activeTab}
         onTabChange={handleTabChange}
         user={user}

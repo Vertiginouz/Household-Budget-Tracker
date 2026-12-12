@@ -232,7 +232,7 @@ export function EditTransactionModal({
             </h2>
             {hasActiveRule && linkedRule && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <p className="inline-flex items-center gap-1 rounded-full bg-indigo-500/12 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
+                <p className="inline-flex items-center gap-1 rounded-full bg-indigo-500/12 px-2 py-0.5 text-[0.625rem] font-semibold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
                   <Repeat className="h-2.5 w-2.5 shrink-0" />
                   <span>Recurring entry · edits apply only to this entry</span>
                 </p>
@@ -240,7 +240,7 @@ export function EditTransactionModal({
                   type="button"
                   id="edit-tx-edit-rule-btn"
                   onClick={() => onEditRule(linkedRule)}
-                  className="inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-500/20 dark:border-indigo-400/30 dark:bg-indigo-500/20 dark:text-indigo-300 dark:hover:bg-indigo-500/30 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[0.625rem] font-semibold text-indigo-600 transition-colors hover:bg-indigo-500/20 dark:border-indigo-400/30 dark:bg-indigo-500/20 dark:text-indigo-300 dark:hover:bg-indigo-500/30 cursor-pointer"
                 >
                   <span>Edit Rule</span>
                   <ArrowRight className="h-2.5 w-2.5" />
@@ -248,7 +248,7 @@ export function EditTransactionModal({
               </div>
             )}
             {isOrphanedRecurring && (
-              <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+              <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[0.625rem] font-semibold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
                 <Repeat className="h-2.5 w-2.5 shrink-0" />
                 <span>Recurring entry · original rule deleted</span>
               </p>
@@ -343,7 +343,7 @@ export function EditTransactionModal({
               })}
             </div>
             {type === 'savings' && isExcludedFromLeftover(category) && (
-              <p className="mt-2 text-[11px] text-amber-600 dark:text-amber-400">
+              <p className="mt-2 text-[0.6875rem] text-amber-600 dark:text-amber-400">
                 Included in Savings, excluded from Leftover calculations.
               </p>
             )}
@@ -417,7 +417,7 @@ export function EditTransactionModal({
                     <p className="text-xs font-semibold text-slate-900 dark:text-slate-50">
                       Make Recurring
                     </p>
-                    <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="truncate text-[0.6875rem] text-slate-500 dark:text-slate-400">
                       Auto-log future entries on a schedule
                     </p>
                   </div>
@@ -482,7 +482,7 @@ export function EditTransactionModal({
                               {opt.label}
                             </span>
                             {opt.hint && (
-                              <span className="text-[10px] opacity-75">
+                              <span className="text-[0.625rem] opacity-75">
                                 {opt.hint}
                               </span>
                             )}
@@ -517,7 +517,7 @@ export function EditTransactionModal({
                         ))}
                       </select>
                       {dayOfMonth >= 29 && (
-                        <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="mt-1.5 text-[0.6875rem] text-slate-500 dark:text-slate-400">
                           Shorter months automatically log on their last day
                           (e.g., Feb 28).
                         </p>
@@ -540,7 +540,7 @@ export function EditTransactionModal({
                           type="button"
                           onClick={() => setEndDate('')}
                           aria-label="Clear end date"
-                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                          className="inline-flex items-center gap-0.5 text-[0.6875rem] font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                         >
                           <X className="h-3 w-3" />
                           Clear
@@ -570,7 +570,7 @@ export function EditTransactionModal({
                   {isDateValid && !isEndDateInvalid && (
                     <div id="edit-tx-recurring-preview">
                       {previewNextDue ? (
-                        <p className="flex items-start gap-2 rounded-xl border border-indigo-500/20 bg-indigo-500/8 px-3 py-2 text-[11px] font-medium text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-200">
+                        <p className="flex items-start gap-2 rounded-xl border border-indigo-500/20 bg-indigo-500/8 px-3 py-2 text-[0.6875rem] font-medium text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-200">
                           <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                           <span>
                             Next auto-log: {formatFullDate(previewNextDue)} ·{' '}
@@ -580,7 +580,7 @@ export function EditTransactionModal({
                           </span>
                         </p>
                       ) : (
-                        <p className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] font-medium text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-200">
+                        <p className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[0.6875rem] font-medium text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-200">
                           <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                           <span>
                             No future occurrences before{' '}

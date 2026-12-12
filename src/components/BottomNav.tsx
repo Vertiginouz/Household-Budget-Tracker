@@ -49,7 +49,7 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
                 />
               </span>
               <span
-                className={`truncate text-[10.5px] leading-none tracking-tight ${
+                className={`max-w-full truncate px-0.5 text-[0.65625rem] leading-none tracking-tight ${
                   active ? 'font-semibold' : 'font-medium'
                 }`}
               >

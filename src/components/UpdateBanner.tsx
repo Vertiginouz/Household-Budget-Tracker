@@ -35,11 +35,11 @@ export function UpdateBanner({
             <Sparkles className="h-4 w-4" strokeWidth={2.2} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-slate-900 sm:text-[13px] dark:text-slate-50">
+            <p className="text-xs font-semibold text-slate-900 sm:text-[0.8125rem] dark:text-slate-50">
               {headline}
             </p>
             {changelogPreview && (
-              <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500 first-letter:uppercase dark:text-slate-400">
+              <p className="mt-0.5 line-clamp-2 text-[0.6875rem] leading-snug text-slate-500 first-letter:uppercase dark:text-slate-400">
                 {changelogPreview}
               </p>
             )}

@@ -215,7 +215,7 @@ export function OverviewTab({
                 {isPositive ? '+' : '-'}
                 {formatCurrency(Math.abs(leftover))}
               </p>
-              <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+              <p className="mt-0.5 text-[0.6875rem] text-slate-400 dark:text-slate-500">
                 {excludedSavings > 0
                   ? `Income − Expenses − Savings (excl. ${formatCurrency(excludedSavings)} pre-tax)`
                   : 'Income − Expenses − Savings'}
@@ -237,50 +237,50 @@ export function OverviewTab({
           </div>
 
           {/* 4 Buckets Grid: Income, Expenses, Savings, Leftover */}
-          <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3">
             <div
               id="bucket-income"
-              className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+              className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/90 p-3 sm:p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
             >
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
                   <ArrowDownLeft className="h-3.5 w-3.5" strokeWidth={2.4} />
                 </span>
-                <span>Income</span>
+                <span className="truncate">Income</span>
               </div>
-              <p className="mt-2 text-lg font-bold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
+              <p className="mt-2 truncate text-base font-bold tracking-tight text-emerald-600 tabular-nums sm:text-lg dark:text-emerald-400">
                 {formatCurrency(totalIncome)}
               </p>
             </div>
 
             <div
               id="bucket-expenses"
-              className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+              className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/90 p-3 sm:p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
             >
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-500 dark:text-indigo-400">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-500 dark:text-indigo-400">
                   <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.4} />
                 </span>
-                <span>Expenses</span>
+                <span className="truncate">Expenses</span>
               </div>
-              <p className="mt-2 text-lg font-bold tracking-tight text-slate-900 tabular-nums dark:text-slate-50">
+              <p className="mt-2 truncate text-base font-bold tracking-tight text-slate-900 tabular-nums sm:text-lg dark:text-slate-50">
                 {formatCurrency(totalExpenses)}
               </p>
             </div>
 
             <div
               id="bucket-savings"
-              className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+              className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/90 p-3 sm:p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
             >
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 dark:text-violet-400">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 dark:text-violet-400">
                   <PiggyBank className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </span>
-                <span>Savings</span>
+                <span className="truncate">Savings</span>
               </div>
               {excludedSavings > 0 ? (
                 <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
-                  <span className="text-lg font-bold tracking-tight text-violet-600 dark:text-violet-400">
+                  <span className="text-base font-bold tracking-tight text-violet-600 sm:text-lg dark:text-violet-400">
                     {formatCurrency(leftoverSavings)}
                   </span>
                   <span
@@ -291,7 +291,7 @@ export function OverviewTab({
                   </span>
                 </div>
               ) : (
-                <p className="mt-2 text-lg font-bold tracking-tight text-violet-600 tabular-nums dark:text-violet-400">
+                <p className="mt-2 truncate text-base font-bold tracking-tight text-violet-600 tabular-nums sm:text-lg dark:text-violet-400">
                   {formatCurrency(totalSavings)}
                 </p>
               )}
@@ -299,11 +299,11 @@ export function OverviewTab({
 
             <div
               id="bucket-leftover"
-              className="rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+              className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/90 p-3 sm:p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
             >
               <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                 <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full ${
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
                     isPositive
                       ? 'bg-emerald-500/15 text-emerald-500'
                       : 'bg-rose-500/15 text-rose-500'
@@ -311,10 +311,10 @@ export function OverviewTab({
                 >
                   <Coins className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </span>
-                <span>Leftover</span>
+                <span className="truncate">Leftover</span>
               </div>
               <p
-                className={`mt-2 text-lg font-bold tracking-tight tabular-nums ${
+                className={`mt-2 truncate text-base font-bold tracking-tight tabular-nums sm:text-lg ${
                   isPositive
                     ? 'text-emerald-600 dark:text-emerald-400'
                     : 'text-rose-600 dark:text-rose-400'
@@ -332,15 +332,15 @@ export function OverviewTab({
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Monthly Buckets
               </span>
-              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+              <span className="text-[0.6875rem] font-medium text-slate-400 dark:text-slate-500">
                 {monthTx.length} {monthTx.length === 1 ? 'entry' : 'entries'}
               </span>
             </div>
 
-            <div className="grid grid-cols-4 items-end gap-3 px-1 pt-2 sm:gap-5 sm:px-3">
+            <div className="grid grid-cols-4 items-end gap-2 px-0.5 pt-2 sm:gap-5 sm:px-3">
               {/* Income Bar */}
-              <div className="flex flex-col items-center">
-                <span className="mb-2 text-[11px] font-semibold text-emerald-600 tabular-nums sm:text-xs dark:text-emerald-400">
+              <div className="flex min-w-0 flex-col items-center">
+                <span className="mb-2 max-w-full truncate text-[0.6875rem] font-semibold text-emerald-600 tabular-nums sm:text-xs dark:text-emerald-400">
                   {formatCurrency(totalIncome, true)}
                 </span>
                 <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
@@ -349,14 +349,14 @@ export function OverviewTab({
                     className="w-full rounded-xl bg-emerald-500 transition-all duration-500 ease-out"
                   />
                 </div>
-                <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
+                <span className="mt-2.5 max-w-full truncate text-[0.6875rem] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
                   Income
                 </span>
               </div>
 
               {/* Expenses Bar (segmented by expense category) */}
-              <div className="flex flex-col items-center">
-                <span className="mb-2 text-[11px] font-semibold text-slate-700 tabular-nums sm:text-xs dark:text-slate-200">
+              <div className="flex min-w-0 flex-col items-center">
+                <span className="mb-2 max-w-full truncate text-[0.6875rem] font-semibold text-slate-700 tabular-nums sm:text-xs dark:text-slate-200">
                   {formatCurrency(totalExpenses, true)}
                 </span>
                 <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
@@ -380,27 +380,27 @@ export function OverviewTab({
                     </div>
                   )}
                 </div>
-                <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
+                <span className="mt-2.5 max-w-full truncate text-[0.6875rem] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
                   Expenses
                 </span>
               </div>
 
               {/* Savings Bar (segmented by savings category; pre-tax retirement transparent on top) */}
-              <div className="flex flex-col items-center">
+              <div className="flex min-w-0 flex-col items-center">
                 {excludedSavings > 0 ? (
-                  <span className="mb-2 flex flex-wrap items-baseline justify-center gap-x-1 text-center text-[11px] font-semibold tabular-nums sm:text-xs">
+                  <span className="mb-2 flex max-w-full flex-wrap items-baseline justify-center gap-x-1 text-center text-[0.6875rem] font-semibold tabular-nums sm:text-xs">
                     <span className="text-violet-600 dark:text-violet-400">
                       {formatCurrency(leftoverSavings, true)}
                     </span>
                     <span
                       title="Pre-tax retirement (excluded from Leftover)"
-                      className="text-[10px] text-violet-600/55 sm:text-[11px] dark:text-violet-400/55"
+                      className="text-[0.625rem] text-violet-600/55 sm:text-[0.6875rem] dark:text-violet-400/55"
                     >
                       +{formatCurrency(excludedSavings, true)}
                     </span>
                   </span>
                 ) : (
-                  <span className="mb-2 text-[11px] font-semibold text-violet-600 tabular-nums sm:text-xs dark:text-violet-400">
+                  <span className="mb-2 max-w-full truncate text-[0.6875rem] font-semibold text-violet-600 tabular-nums sm:text-xs dark:text-violet-400">
                     {formatCurrency(totalSavings, true)}
                   </span>
                 )}
@@ -457,15 +457,15 @@ export function OverviewTab({
                     </div>
                   )}
                 </div>
-                <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
+                <span className="mt-2.5 max-w-full truncate text-[0.6875rem] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
                   Savings
                 </span>
               </div>
 
               {/* Leftover Bar */}
-              <div className="flex flex-col items-center">
+              <div className="flex min-w-0 flex-col items-center">
                 <span
-                  className={`mb-2 text-[11px] font-semibold tabular-nums sm:text-xs ${
+                  className={`mb-2 max-w-full truncate text-[0.6875rem] font-semibold tabular-nums sm:text-xs ${
                     isPositive
                       ? 'text-emerald-600 dark:text-emerald-400'
                       : 'text-rose-500'
@@ -484,7 +484,7 @@ export function OverviewTab({
                     }`}
                   />
                 </div>
-                <span className="mt-2.5 text-[11px] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
+                <span className="mt-2.5 max-w-full truncate text-[0.6875rem] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
                   Leftover
                 </span>
               </div>
@@ -494,7 +494,7 @@ export function OverviewTab({
             {(expenseSegments.length > 0 || savingsSegments.length > 0) && (
               <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3.5 dark:border-slate-700/60">
                 {expenseSegments.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.6875rem]">
                     <span className="font-semibold text-slate-500 dark:text-slate-400">
                       Expenses:
                     </span>
@@ -519,7 +519,7 @@ export function OverviewTab({
                 )}
 
                 {savingsSegments.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.6875rem]">
                     <span className="font-semibold text-slate-500 dark:text-slate-400">
                       Savings:
                     </span>
@@ -560,7 +560,7 @@ export function OverviewTab({
                 id="savings-pretax-note"
                 className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 dark:border-amber-400/20 dark:bg-amber-400/8"
               >
-                <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                <p className="text-[0.6875rem] leading-relaxed text-slate-500 dark:text-slate-400">
                   The transparent pre-tax retirement segment does not factor
                   into Leftover since it is pre-tax money already taken out of
                   your take-home paycheck.
@@ -577,16 +577,16 @@ export function OverviewTab({
             id="overview-household-split"
             className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]"
           >
-            <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400">
                   <Users className="h-4 w-4" />
                 </span>
-                <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+                <h2 className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-slate-50">
                   Household Split
                 </h2>
               </div>
-              <div className="flex items-center gap-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-3 text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400">
                 <span className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-indigo-500" />
                   {member1Name}
@@ -601,7 +601,7 @@ export function OverviewTab({
             <div className="space-y-5">
               {/* Income Split */}
               <div id="split-income">
-                <div className="mb-2 flex items-center justify-between text-xs">
+                <div className="mb-2 flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
                     Income Logged
                   </span>
@@ -625,7 +625,7 @@ export function OverviewTab({
                   ) : null}
                 </div>
 
-                <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs tabular-nums">
                   <div>
                     <span className="font-semibold text-slate-800 dark:text-slate-100">
                       {member1Name}:{' '}
@@ -659,7 +659,7 @@ export function OverviewTab({
 
               {/* Expenses Split */}
               <div id="split-expenses">
-                <div className="mb-2 flex items-center justify-between text-xs">
+                <div className="mb-2 flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
                     Expenses Logged
                   </span>
@@ -683,7 +683,7 @@ export function OverviewTab({
                   ) : null}
                 </div>
 
-                <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs tabular-nums">
                   <div>
                     <span className="font-semibold text-slate-800 dark:text-slate-100">
                       {member1Name}:{' '}
@@ -717,7 +717,7 @@ export function OverviewTab({
 
               {/* Savings Split */}
               <div id="split-savings">
-                <div className="mb-2 flex items-center justify-between text-xs">
+                <div className="mb-2 flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
                     Savings Logged
                   </span>
@@ -741,7 +741,7 @@ export function OverviewTab({
                   ) : null}
                 </div>
 
-                <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs tabular-nums">
                   <div>
                     <span className="font-semibold text-slate-800 dark:text-slate-100">
                       {member1Name}:{' '}

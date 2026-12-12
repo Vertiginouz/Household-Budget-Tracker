@@ -34,6 +34,20 @@
         } catch (e) {
           document.documentElement.classList.add('dark');
         }
+        try {
+          var savedScale = localStorage.getItem('hearth-ui-scale-last');
+          if (
+            savedScale === 'default' ||
+            savedScale === 'comfortable' ||
+            savedScale === 'large'
+          ) {
+            document.documentElement.dataset.uiScale = savedScale;
+          } else {
+            document.documentElement.dataset.uiScale = 'default';
+          }
+        } catch (e) {
+          document.documentElement.dataset.uiScale = 'default';
+        }
       })();
     </script>
   </head>

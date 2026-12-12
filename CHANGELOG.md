@@ -2,6 +2,9 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v1.8] - 2026-12-12
+- Added per-account Display Size scaling (100%, 112.5%, and 125%) stored per device so each household member can independently adjust UI and font sizes
+
 ## [v1.7] - 2026-12-12
 - Added household member switcher to reassign who logged an entry, attribute recurring rules to either member, or quick-log on a partner's behalf
 

@@ -1,5 +1,5 @@
 {
-  "version": "1.7",
+  "version": "1.8",
   "releasedAt": "2026-12-12",
-  "changelog": "Reassign which household member logged an entry, recurring rule, or quick log"
+  "changelog": "Added per-account Display Size scaling (100%, 112.5%, 125%) for improved readability"
 }

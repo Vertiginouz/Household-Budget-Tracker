@@ -150,7 +150,7 @@ export function HistoryTab({
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       {formatDateGroupHeader(dateISO)}
                     </h3>
-                    <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                    <span className="text-[0.6875rem] font-medium text-slate-400 dark:text-slate-500">
                       {items.length} {items.length === 1 ? 'item' : 'items'}
                     </span>
                   </div>
@@ -213,7 +213,7 @@ export function HistoryTab({
                                     tx.loggedByEmail
                                   )}
                                   title={tx.loggedByEmail}
-                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                                  className={`rounded-full px-1.5 py-0.5 text-[0.625rem] font-semibold leading-none ${
                                     getMemberTone(tx.loggedByEmail) ===
                                     'primary'
                                       ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'

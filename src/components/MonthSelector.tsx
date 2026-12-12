@@ -26,14 +26,14 @@ export function MonthSelector({ monthKey, onChange }: MonthSelectorProps) {
       </button>
 
       <div className="flex items-center gap-2">
-        <span className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+        <span className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-slate-50">
           {formatMonthLabel(monthKey)}
         </span>
         {!isCurrentMonth && (
           <button
             type="button"
             onClick={() => onChange(getCurrentMonthKey())}
-            className="rounded-full bg-indigo-500/12 px-2 py-0.5 text-[11px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-500/20 dark:bg-indigo-500/20 dark:text-indigo-300 cursor-pointer"
+            className="rounded-full bg-indigo-500/12 px-2 py-0.5 text-[0.6875rem] font-semibold text-indigo-600 transition-colors hover:bg-indigo-500/20 dark:bg-indigo-500/20 dark:text-indigo-300 cursor-pointer"
           >
             Today
           </button>
