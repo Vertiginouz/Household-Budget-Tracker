@@ -2,6 +2,9 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v1.8.3] - 2026-12-12
+- Automatically check for new app versions in the background (every 2 minutes while active), on tab switches (20-second cooldown), on window focus/resume, and when opening What's New so users are prompted to refresh without manually reloading
+
 ## [v1.8.2] - 2026-12-12
 - Set the Overview tab as the default home page when opening or refreshing the app
 

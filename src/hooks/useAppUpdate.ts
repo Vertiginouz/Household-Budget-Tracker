@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { registerSW } from 'virtual:pwa-register'
 import {
+  BACKGROUND_POLL_INTERVAL_MS,
+  shouldPollInBackground,
+  shouldRunUpdateCheck,
+  type UpdateCheckReason,
+} from '../utils/updateCheck'
+import {
   compareVersions,
   CURRENT_CHANGELOG,
   CURRENT_RELEASED_AT,
@@ -11,7 +17,6 @@ import {
 
 const POST_UPDATE_STORAGE_KEY = 'hearth-post-update'
 const POST_UPDATE_MAX_AGE_MS = 10 * 60 * 1000
-const CHECK_THROTTLE_MS = 5000
 
 interface PostUpdatePayload {
   fromVersion: string
@@ -59,6 +64,7 @@ export interface AppUpdateState {
   isUpdating: boolean
   showWhatsNew: boolean
   justUpdated: boolean
+  checkForUpdate: (reason?: UpdateCheckReason) => Promise<void>
   openWhatsNew: () => void
   closeWhatsNew: () => void
   dismissBanner: () => void
@@ -84,63 +90,98 @@ export function useAppUpdate(): AppUpdateState {
   const lastCheckRef = useRef<number>(0)
   const isCheckingRef = useRef<boolean>(false)
 
-  const checkForUpdate = useCallback(async (force = false) => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return
-    const now = Date.now()
-    if (!force && now - lastCheckRef.current < CHECK_THROTTLE_MS) return
-    if (isCheckingRef.current) return
+  const checkForUpdate = useCallback(
+    async (reason: UpdateCheckReason = 'navigation') => {
+      const isOnline =
+        typeof navigator === 'undefined' ? true : navigator.onLine
+      const isVisible =
+        typeof document === 'undefined'
+          ? true
+          : document.visibilityState === 'visible'
+      const now = Date.now()
 
-    isCheckingRef.current = true
-    lastCheckRef.current = now
-
-    try {
-      void registrationRef.current?.update().catch(() => {
-        // Ignore background SW check errors
-      })
-
-      const response = await fetch(`/version.json?t=${now}`, {
-        cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache',
-        },
-      })
-
-      if (!response.ok) return
-      const data = (await response.json()) as Partial<VersionManifest>
       if (
-        typeof data?.version === 'string' &&
-        compareVersions(data.version, CURRENT_VERSION) > 0
+        !shouldRunUpdateCheck({
+          reason,
+          now,
+          lastCheckAt: lastCheckRef.current,
+          isOnline,
+          isVisible,
+          isChecking: isCheckingRef.current,
+        })
       ) {
-        const normalizedNext = normalizeVersion(data.version)
-        setRemoteUpdate({
-          version: normalizedNext,
-          changelog: String(data.changelog ?? '').trim(),
-          releasedAt:
-            typeof data.releasedAt === 'string' ? data.releasedAt : undefined,
-        })
-        setDismissedToken((prev) => {
-          if (!prev) return null
-          if (prev === '__sw__' || compareVersions(normalizedNext, prev) > 0) {
-            return null
-          }
-          return prev
-        })
+        return
       }
-    } catch {
-      // Ignore network / offline fetch errors
-    } finally {
-      isCheckingRef.current = false
-    }
-  }, [])
 
-  // Register Workbox prompt-mode Service Worker and listen for foreground / online events
+      isCheckingRef.current = true
+      lastCheckRef.current = now
+
+      try {
+        void registrationRef.current?.update().catch(() => {
+          // Ignore background SW check errors
+        })
+
+        const response = await fetch(`/version.json?t=${now}`, {
+          cache: 'no-store',
+          headers: {
+            'Cache-Control': 'no-cache',
+          },
+        })
+
+        if (!response.ok) return
+        const data = (await response.json()) as Partial<VersionManifest>
+        if (
+          typeof data?.version === 'string' &&
+          compareVersions(data.version, CURRENT_VERSION) > 0
+        ) {
+          const normalizedNext = normalizeVersion(data.version)
+          const nextChangelog = String(data.changelog ?? '').trim()
+          const nextReleasedAt =
+            typeof data.releasedAt === 'string' ? data.releasedAt : undefined
+
+          setRemoteUpdate((prev) => {
+            if (
+              prev &&
+              prev.version === normalizedNext &&
+              prev.changelog === nextChangelog &&
+              prev.releasedAt === nextReleasedAt
+            ) {
+              return prev
+            }
+            return {
+              version: normalizedNext,
+              changelog: nextChangelog,
+              releasedAt: nextReleasedAt,
+            }
+          })
+          setDismissedToken((prev) => {
+            if (!prev) return null
+            if (
+              prev === '__sw__' ||
+              compareVersions(normalizedNext, prev) > 0
+            ) {
+              return null
+            }
+            return prev
+          })
+        }
+      } catch {
+        // Ignore network / offline fetch errors
+      } finally {
+        isCheckingRef.current = false
+      }
+    },
+    []
+  )
+
+  // Register Workbox prompt-mode Service Worker, background polling, and lifecycle checks
   useEffect(() => {
     if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       updateSWRef.current = registerSW({
         immediate: true,
         onNeedRefresh() {
           setSwNeedRefresh(true)
-          void checkForUpdate(true)
+          void checkForUpdate('manual')
         },
         onRegisteredSW(_swUrl, registration) {
           registrationRef.current = registration
@@ -152,26 +193,82 @@ export function useAppUpdate(): AppUpdateState {
     }
 
     const initialTimer = window.setTimeout(() => {
-      void checkForUpdate(true)
+      void checkForUpdate('initial')
     }, 0)
 
+    let pollTimer: number | null = null
+
+    const stopPolling = () => {
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer)
+        pollTimer = null
+      }
+    }
+
+    const syncPolling = () => {
+      const canPoll = shouldPollInBackground({
+        isVisible: document.visibilityState === 'visible',
+        isOnline: typeof navigator === 'undefined' ? true : navigator.onLine,
+      })
+
+      if (!canPoll) {
+        stopPolling()
+        return
+      }
+
+      if (pollTimer === null) {
+        pollTimer = window.setInterval(() => {
+          void checkForUpdate('poll')
+        }, BACKGROUND_POLL_INTERVAL_MS)
+      }
+    }
+
+    syncPolling()
+
     const handleVisibilityChange = () => {
+      syncPolling()
       if (document.visibilityState === 'visible') {
-        void checkForUpdate(false)
+        void checkForUpdate('lifecycle')
+      }
+    }
+
+    const handleFocus = () => {
+      syncPolling()
+      if (document.visibilityState === 'visible') {
+        void checkForUpdate('lifecycle')
+      }
+    }
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        syncPolling()
+        void checkForUpdate('lifecycle')
       }
     }
 
     const handleOnline = () => {
-      void checkForUpdate(false)
+      syncPolling()
+      void checkForUpdate('lifecycle')
+    }
+
+    const handleOffline = () => {
+      stopPolling()
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('focus', handleFocus)
+    window.addEventListener('pageshow', handlePageShow)
     window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
 
     return () => {
       window.clearTimeout(initialTimer)
+      stopPolling()
       document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('focus', handleFocus)
+      window.removeEventListener('pageshow', handlePageShow)
       window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
     }
   }, [checkForUpdate])
 
@@ -185,7 +282,8 @@ export function useAppUpdate(): AppUpdateState {
 
   const openWhatsNew = useCallback(() => {
     setShowWhatsNew(true)
-  }, [])
+    void checkForUpdate('manual')
+  }, [checkForUpdate])
 
   const closeWhatsNew = useCallback(() => {
     setShowWhatsNew(false)
@@ -286,6 +384,7 @@ export function useAppUpdate(): AppUpdateState {
     isUpdating,
     showWhatsNew,
     justUpdated,
+    checkForUpdate,
     openWhatsNew,
     closeWhatsNew,
     dismissBanner,

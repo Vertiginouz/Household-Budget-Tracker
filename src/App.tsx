@@ -662,6 +662,7 @@ export function App() {
   const handleTabChange = (tab: TabId) => {
     setOpenLogAsRecurring(false)
     setActiveTab(tab)
+    void appUpdate.checkForUpdate('navigation')
   }
 
   const handleSignOut = () => {
@@ -790,6 +791,7 @@ export function App() {
             onCreateNew={() => {
               setOpenLogAsRecurring(true)
               setActiveTab('log')
+              void appUpdate.checkForUpdate('navigation')
             }}
           />
         )}

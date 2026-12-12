@@ -1,5 +1,5 @@
 {
-  "version": "1.8.2",
+  "version": "1.8.3",
   "releasedAt": "2026-12-12",
-  "changelog": "Set Overview tab as the default home page when loading or refreshing the app"
+  "changelog": "Detect new app versions automatically in the background and on tab switches so you get prompted to refresh without manually reloading"
 }
