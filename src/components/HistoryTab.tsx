@@ -205,6 +205,13 @@ export function HistoryTab({
                                   {tx.category}
                                 </span>
                                 <span
+                                  data-testid="history-member-pill"
+                                  data-member-email={tx.loggedByEmail
+                                    .trim()
+                                    .toLowerCase()}
+                                  data-member-tone={getMemberTone(
+                                    tx.loggedByEmail
+                                  )}
                                   title={tx.loggedByEmail}
                                   className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
                                     getMemberTone(tx.loggedByEmail) ===

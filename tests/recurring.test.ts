@@ -775,3 +775,45 @@ test('bounded endDate and orphaned recurring transaction conversion behave prope
   assert.equal(getNextDueDate(reLinked.rule, '2026-04-30'), '2026-05-02')
 })
 
+test('reassigning a recurring rule attributes future generated occurrences without altering existing entries', () => {
+  const initialRule = makeRule({
+    id: 'reassign01',
+    type: 'expense',
+    amount: 40,
+    category: 'Health',
+    note: 'Gym Membership',
+    frequency: 'monthly',
+    dayOfMonth: 10,
+    startDate: '2026-04-10',
+    lastGeneratedDate: '2026-04-10',
+    createdByName: 'Alex Wong',
+    createdByEmail: 'awong605@gmail.com',
+  })
+
+  const pastTx = buildRecurringTransaction(initialRule, '2026-04-10')
+  assert.equal(pastTx.loggedByName, 'Alex Wong')
+  assert.equal(pastTx.loggedByEmail, 'awong605@gmail.com')
+
+  const reassignedRule: RecurringRule = {
+    ...initialRule,
+    createdByName: 'Diana',
+    createdByEmail: 'sokolovadi93@gmail.com',
+    updatedAt: 1725000000000,
+  }
+
+  // Same month before next due date -> no changes, pastTx remains untouched
+  const beforeDue = planRecurringSync([reassignedRule], [pastTx], '2026-04-25')
+  assert.deepEqual(beforeDue, { transactionsToUpsert: [], ruleUpdates: [] })
+  assert.equal(pastTx.loggedByEmail, 'awong605@gmail.com')
+
+  // Next due date (2026-05-10) -> new entry uses reassigned attribution, pastTx stays Alex Wong
+  const onNextDue = planRecurringSync([reassignedRule], [pastTx], '2026-05-10')
+  assert.equal(onNextDue.transactionsToUpsert.length, 1)
+  const nextTx = onNextDue.transactionsToUpsert[0]
+  assert.equal(nextTx.id, 'recurring_reassign01_2026-05-10')
+  assert.equal(nextTx.loggedByName, 'Diana')
+  assert.equal(nextTx.loggedByEmail, 'sokolovadi93@gmail.com')
+  assert.equal(pastTx.loggedByName, 'Alex Wong')
+  assert.equal(pastTx.loggedByEmail, 'awong605@gmail.com')
+})
+

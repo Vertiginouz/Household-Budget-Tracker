@@ -1,0 +1,224 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type { HouseholdUser, RecurringRule, Transaction } from '../src/types.ts'
+import {
+  ALLOWED_EMAILS,
+  getMemberOptionIdSuffix,
+  getMemberPickerOptions,
+  getMemberTone,
+  getShortName,
+  isAllowedEmail,
+  resolveHouseholdMembers,
+} from '../src/utils/members.ts'
+
+function makeUser(overrides: Partial<HouseholdUser> = {}): HouseholdUser {
+  return {
+    uid: 'u1',
+    displayName: 'Alex Wong',
+    email: 'awong605@gmail.com',
+    photoURL: null,
+    ...overrides,
+  }
+}
+
+function makeTx(overrides: Partial<Transaction> = {}): Transaction {
+  return {
+    id: 'tx_1',
+    type: 'expense',
+    amount: 25,
+    category: 'Groceries',
+    note: 'Market',
+    date: '2026-05-01',
+    loggedByName: 'Alex Wong',
+    loggedByEmail: 'awong605@gmail.com',
+    createdAt: 1700000000000,
+    ...overrides,
+  }
+}
+
+function makeRule(overrides: Partial<RecurringRule> = {}): RecurringRule {
+  return {
+    id: 'rule_1',
+    type: 'expense',
+    amount: 100,
+    category: 'Housing/Bills',
+    note: 'Internet',
+    frequency: 'monthly',
+    dayOfMonth: 1,
+    startDate: '2026-01-01',
+    endDate: null,
+    paused: false,
+    lastGeneratedDate: null,
+    createdByName: 'Alex Wong',
+    createdByEmail: 'awong605@gmail.com',
+    createdAt: 1700000000000,
+    ...overrides,
+  }
+}
+
+test('resolveHouseholdMembers resolves signed-in user and falls back when partner has no history', () => {
+  const members = resolveHouseholdMembers(
+    makeUser({
+      email: 'AWONG605@GMAIL.COM',
+      displayName: 'Alex Wong',
+    }),
+    [],
+    []
+  )
+
+  assert.equal(members.length, 2)
+  assert.deepEqual(members[0], {
+    email: ALLOWED_EMAILS[0],
+    displayName: 'Alex Wong',
+    shortName: 'Alex',
+    tone: 'primary',
+  })
+  assert.deepEqual(members[1], {
+    email: ALLOWED_EMAILS[1],
+    displayName: 'sokolovadi93',
+    shortName: 'sokolovadi93',
+    tone: 'secondary',
+  })
+})
+
+test('resolveHouseholdMembers picks most recent non-empty name across transactions and recurring rules', () => {
+  // Signed in as secondary member (case-insensitive), primary member has non-chronological history
+  const secondaryUser = makeUser({
+    uid: 'u2',
+    email: 'SokolovaDi93@gmail.com',
+    displayName: 'Diana Sokolova',
+  })
+
+  const transactions: Transaction[] = [
+    makeTx({
+      id: 'tx_newer',
+      loggedByEmail: 'awong605@gmail.com',
+      loggedByName: 'Alex W',
+      createdAt: 2000,
+    }),
+    makeTx({
+      id: 'tx_older',
+      loggedByEmail: 'AWONG605@GMAIL.COM',
+      loggedByName: 'Old Alex',
+      createdAt: 1000,
+    }),
+    makeTx({
+      id: 'tx_blank_newest',
+      loggedByEmail: 'awong605@gmail.com',
+      loggedByName: '   ',
+      createdAt: 9000,
+    }),
+    makeTx({
+      id: 'tx_secondary_newer',
+      loggedByEmail: 'sokolovadi93@gmail.com',
+      loggedByName: 'Historical Diana',
+      createdAt: 9999,
+    }),
+  ]
+
+  // Recurring rule with newer updatedAt overrides older transaction name for member 1
+  const rulesFromRule: RecurringRule[] = [
+    makeRule({
+      id: 'rule_newer',
+      createdByEmail: 'awong605@gmail.com',
+      createdByName: 'Alexander Wong',
+      createdAt: 1500,
+      updatedAt: 3000,
+    }),
+  ]
+
+  const resolvedWithRule = resolveHouseholdMembers(
+    secondaryUser,
+    transactions,
+    rulesFromRule
+  )
+  assert.deepEqual(resolvedWithRule[0], {
+    email: 'awong605@gmail.com',
+    displayName: 'Alexander Wong',
+    shortName: 'Alexander',
+    tone: 'primary',
+  })
+  // currentUser.displayName still wins over older/newer history for signed-in email
+  assert.deepEqual(resolvedWithRule[1], {
+    email: 'sokolovadi93@gmail.com',
+    displayName: 'Diana Sokolova',
+    shortName: 'Diana',
+    tone: 'secondary',
+  })
+
+  // When transaction is newer than recurring rule, transaction name wins
+  const resolvedWithNewerTx = resolveHouseholdMembers(
+    secondaryUser,
+    [
+      ...transactions,
+      makeTx({
+        id: 'tx_newest',
+        loggedByEmail: 'awong605@gmail.com',
+        loggedByName: 'Lex Wong',
+        createdAt: 4000,
+      }),
+    ],
+    rulesFromRule
+  )
+  assert.equal(resolvedWithNewerTx[0].displayName, 'Lex Wong')
+  assert.equal(resolvedWithNewerTx[0].shortName, 'Lex')
+})
+
+test('getMemberPickerOptions preserves allowed members and safely appends non-standard legacy emails', () => {
+  const baseMembers = resolveHouseholdMembers(makeUser(), [], [])
+
+  assert.equal(
+    getMemberPickerOptions(baseMembers, 'awong605@gmail.com', 'Alex Wong').length,
+    2
+  )
+  assert.equal(
+    getMemberPickerOptions(baseMembers, '  SOKOLOVADI93@GMAIL.COM ', '').length,
+    2
+  )
+  assert.equal(getMemberPickerOptions(baseMembers, '', '').length, 2)
+
+  const withLegacy = getMemberPickerOptions(
+    baseMembers,
+    'Legacy.Partner@Example.com',
+    'Legacy Partner'
+  )
+  assert.equal(withLegacy.length, 3)
+  assert.deepEqual(withLegacy[2], {
+    email: 'legacy.partner@example.com',
+    displayName: 'Legacy Partner',
+    shortName: 'Legacy',
+    tone: 'secondary',
+  })
+
+  const withLegacyFallbackName = getMemberPickerOptions(
+    baseMembers,
+    'old.member@example.com',
+    '   '
+  )
+  assert.equal(withLegacyFallbackName[2].displayName, 'old.member')
+  assert.equal(withLegacyFallbackName[2].shortName, 'old.member')
+})
+
+test('member utility helpers classify emails, tones, short names, and option IDs safely', () => {
+  assert.equal(isAllowedEmail('awong605@gmail.com'), true)
+  assert.equal(isAllowedEmail(' SOKOLOVADI93@gmail.com '), true)
+  assert.equal(isAllowedEmail('other@example.com'), false)
+  assert.equal(isAllowedEmail(null), false)
+
+  assert.equal(getMemberTone('AWONG605@gmail.com'), 'primary')
+  assert.equal(getMemberTone('sokolovadi93@gmail.com'), 'secondary')
+
+  assert.equal(getShortName('Alex Wong', 'awong605@gmail.com'), 'Alex')
+  assert.equal(getShortName('  ', 'sokolovadi93@gmail.com'), 'sokolovadi93')
+  assert.equal(getShortName(undefined, undefined), 'Member')
+
+  assert.equal(getMemberOptionIdSuffix('awong605@gmail.com'), 'awong605')
+  assert.equal(
+    getMemberOptionIdSuffix('sokolovadi93@gmail.com'),
+    'sokolovadi93'
+  )
+  assert.equal(
+    getMemberOptionIdSuffix('awong605@example.com'),
+    'awong605-example-com'
+  )
+})

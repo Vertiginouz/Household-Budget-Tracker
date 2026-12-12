@@ -1,14 +1,14 @@
 {
   "name": "household-budget-tracker",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node --test tests/recurring.test.ts"
+    "test": "node --test tests/recurring.test.ts tests/members.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

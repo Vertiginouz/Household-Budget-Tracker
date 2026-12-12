@@ -14,7 +14,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AuthGate } from './components/AuthGate'
 import { BottomNav } from './components/BottomNav'
 import { EditRecurringModal } from './components/EditRecurringModal'
@@ -53,6 +53,7 @@ import type {
   TransactionType,
 } from './types'
 import { getCurrentMonthKey, getTodayISO } from './utils/format'
+import { resolveHouseholdMembers } from './utils/members'
 import {
   buildRuleFromTransaction,
   generateRuleId,
@@ -444,12 +445,14 @@ export function App() {
     schedule: RecurringConversionSchedule
   ) => {
     const todayISO = getTodayISO()
-    const authorName = user
-      ? user.displayName || getShortName(user.displayName, user.email)
-      : updated.loggedByName
-    const authorEmail = user
-      ? user.email.toLowerCase()
-      : updated.loggedByEmail
+    const authorName =
+      updated.loggedByName.trim() ||
+      (user
+        ? user.displayName || getShortName(user.displayName, user.email)
+        : 'Member')
+    const authorEmail = (
+      updated.loggedByEmail.trim() || (user ? user.email : '')
+    ).toLowerCase()
 
     const { rule, linkedTransaction } = buildRuleFromTransaction(
       updated,
@@ -685,6 +688,11 @@ export function App() {
     </>
   )
 
+  const householdMembers = useMemo(
+    () => resolveHouseholdMembers(user, transactions, recurringRules),
+    [user, transactions, recurringRules]
+  )
+
   // Show setup, loading, sign-in, or access-restricted gate when not authorized
   if (
     (!isFirebaseConfigured && !mockActive) ||
@@ -727,6 +735,7 @@ export function App() {
         {activeTab === 'log' && (
           <LogTab
             user={user}
+            members={householdMembers}
             transactions={transactions}
             recurringCount={recurringRules.length}
             initialRecurring={openLogAsRecurring}
@@ -740,6 +749,7 @@ export function App() {
           <OverviewTab
             user={user}
             transactions={transactions}
+            recurringRules={recurringRules}
             selectedMonth={selectedMonth}
             onMonthChange={setSelectedMonth}
           />
@@ -790,6 +800,7 @@ export function App() {
                 ) ?? null)
               : null
           }
+          members={householdMembers}
           onSave={handleUpdateTransaction}
           onConvertToRecurring={handleConvertTransactionToRecurring}
           onEditRule={(rule) => {
@@ -804,6 +815,7 @@ export function App() {
         <EditRecurringModal
           key={editingRule.id}
           rule={editingRule}
+          members={householdMembers}
           onSave={handleUpdateRecurringRule}
           onClose={() => setEditingRule(null)}
         />

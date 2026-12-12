@@ -8,30 +8,16 @@ import {
   type Firestore,
 } from 'firebase/firestore'
 
-export const ALLOWED_EMAILS = [
-  'awong605@gmail.com',
-  'sokolovadi93@gmail.com',
-] as const
-
-export function isAllowedEmail(email?: string | null): boolean {
-  if (!email) return false
-  return (ALLOWED_EMAILS as readonly string[]).includes(email.toLowerCase())
-}
-
-export function getMemberTone(email: string): 'primary' | 'secondary' {
-  return email.toLowerCase() === ALLOWED_EMAILS[0] ? 'primary' : 'secondary'
-}
-
-export function getShortName(displayName?: string | null, email?: string): string {
-  const trimmed = displayName?.trim()
-  if (trimmed) {
-    return trimmed.split(/\s+/)[0]
-  }
-  if (email) {
-    return email.split('@')[0]
-  }
-  return 'Member'
-}
+export {
+  ALLOWED_EMAILS,
+  getMemberPickerOptions,
+  getMemberTone,
+  getShortName,
+  isAllowedEmail,
+  resolveHouseholdMembers,
+  type HouseholdMember,
+  type MemberTone,
+} from '../utils/members'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,

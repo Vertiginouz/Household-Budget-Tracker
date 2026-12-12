@@ -11,14 +11,15 @@ import {
   SAVINGS_CATEGORIES,
   SAVINGS_META,
 } from '../data/categories'
-import { ALLOWED_EMAILS, getShortName } from '../lib/firebase'
-import type { HouseholdUser, Transaction } from '../types'
+import { resolveHouseholdMembers } from '../utils/members'
+import type { HouseholdUser, RecurringRule, Transaction } from '../types'
 import { formatCurrency, getMonthKey } from '../utils/format'
 import { MonthSelector } from './MonthSelector'
 
 interface OverviewTabProps {
   user: HouseholdUser
   transactions: Transaction[]
+  recurringRules: RecurringRule[]
   selectedMonth: string
   onMonthChange: (monthKey: string) => void
 }
@@ -26,6 +27,7 @@ interface OverviewTabProps {
 export function OverviewTab({
   user,
   transactions,
+  recurringRules,
   selectedMonth,
   onMonthChange,
 }: OverviewTabProps) {
@@ -108,58 +110,58 @@ export function OverviewTab({
   const normalSavingsSegments = savingsSegments.filter((s) => !s.excluded)
 
   // Resolve real display names for the two household members
-  const member1Email = ALLOWED_EMAILS[0]
-  const member2Email = ALLOWED_EMAILS[1]
-
-  const resolveMemberLabel = (email: string): string => {
-    if (user.email.toLowerCase() === email) {
-      return getShortName(user.displayName, user.email)
-    }
-    const found = transactions.find(
-      (t) => t.loggedByEmail.toLowerCase() === email && t.loggedByName
-    )
-    return getShortName(found?.loggedByName, email)
-  }
-
-  const member1Name = resolveMemberLabel(member1Email)
-  const member2Name = resolveMemberLabel(member2Email)
+  const [member1, member2] = resolveHouseholdMembers(
+    user,
+    transactions,
+    recurringRules
+  )
+  const member1Email = member1.email
+  const member2Email = member2.email
+  const member1Name = member1.shortName
+  const member2Name = member2.shortName
 
   const m1Income = monthTx
     .filter(
       (t) =>
-        t.type === 'income' && t.loggedByEmail.toLowerCase() === member1Email
+        t.type === 'income' &&
+        t.loggedByEmail.trim().toLowerCase() === member1Email
     )
     .reduce((sum, t) => sum + t.amount, 0)
   const m2Income = monthTx
     .filter(
       (t) =>
-        t.type === 'income' && t.loggedByEmail.toLowerCase() === member2Email
+        t.type === 'income' &&
+        t.loggedByEmail.trim().toLowerCase() === member2Email
     )
     .reduce((sum, t) => sum + t.amount, 0)
 
   const m1Expenses = monthTx
     .filter(
       (t) =>
-        t.type === 'expense' && t.loggedByEmail.toLowerCase() === member1Email
+        t.type === 'expense' &&
+        t.loggedByEmail.trim().toLowerCase() === member1Email
     )
     .reduce((sum, t) => sum + t.amount, 0)
   const m2Expenses = monthTx
     .filter(
       (t) =>
-        t.type === 'expense' && t.loggedByEmail.toLowerCase() === member2Email
+        t.type === 'expense' &&
+        t.loggedByEmail.trim().toLowerCase() === member2Email
     )
     .reduce((sum, t) => sum + t.amount, 0)
 
   const m1Savings = monthTx
     .filter(
       (t) =>
-        t.type === 'savings' && t.loggedByEmail.toLowerCase() === member1Email
+        t.type === 'savings' &&
+        t.loggedByEmail.trim().toLowerCase() === member1Email
     )
     .reduce((sum, t) => sum + t.amount, 0)
   const m2Savings = monthTx
     .filter(
       (t) =>
-        t.type === 'savings' && t.loggedByEmail.toLowerCase() === member2Email
+        t.type === 'savings' &&
+        t.loggedByEmail.trim().toLowerCase() === member2Email
     )
     .reduce((sum, t) => sum + t.amount, 0)
 
@@ -571,7 +573,10 @@ export function OverviewTab({
         {/* Right Column: Household Split + Top Spending Preview */}
         <div className="space-y-4 md:col-span-5">
           {/* Household Split Card */}
-          <section className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]">
+          <section
+            id="overview-household-split"
+            className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors dark:border-slate-700/80 dark:bg-[#1E293B]"
+          >
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400">
@@ -595,7 +600,7 @@ export function OverviewTab({
 
             <div className="space-y-5">
               {/* Income Split */}
-              <div>
+              <div id="split-income">
                 <div className="mb-2 flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
                     Income Logged
@@ -653,7 +658,7 @@ export function OverviewTab({
               <div className="border-t border-slate-100 dark:border-slate-700/60" />
 
               {/* Expenses Split */}
-              <div>
+              <div id="split-expenses">
                 <div className="mb-2 flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
                     Expenses Logged
@@ -711,7 +716,7 @@ export function OverviewTab({
               <div className="border-t border-slate-100 dark:border-slate-700/60" />
 
               {/* Savings Split */}
-              <div>
+              <div id="split-savings">
                 <div className="mb-2 flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-200">
                     Savings Logged

@@ -257,6 +257,11 @@ export function RecurringTab({
                             )}
 
                             <span
+                              data-testid="rule-member-pill"
+                              data-member-email={rule.createdByEmail
+                                .trim()
+                                .toLowerCase()}
+                              data-member-tone={creatorTone}
                               title={rule.createdByEmail}
                               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                 creatorTone === 'primary'

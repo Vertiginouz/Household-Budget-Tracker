@@ -6,7 +6,10 @@ import {
   isExcludedFromLeftover,
   SAVINGS_CATEGORIES,
 } from '../data/categories'
-import { getShortName } from '../lib/firebase'
+import {
+  getMemberPickerOptions,
+  type HouseholdMember,
+} from '../utils/members'
 import type {
   CategoryOrSource,
   ExpenseCategory,
@@ -21,9 +24,11 @@ import {
   isValidISODate,
   parseISODate,
 } from '../utils/recurring'
+import { MemberPicker } from './MemberPicker'
 
 interface EditRecurringModalProps {
   rule: RecurringRule
+  members: HouseholdMember[]
   onSave: (updated: RecurringRule) => void
   onClose: () => void
 }
@@ -39,9 +44,16 @@ const DAYS_OF_MONTH = Array.from({ length: 31 }, (_, i) => i + 1)
 
 export function EditRecurringModal({
   rule,
+  members,
   onSave,
   onClose,
 }: EditRecurringModalProps) {
+  const memberOptions = getMemberPickerOptions(
+    members,
+    rule.createdByEmail,
+    rule.createdByName
+  )
+
   const [type, setType] = useState<TransactionType>(rule.type)
   const [amountStr, setAmountStr] = useState(String(rule.amount))
   const [category, setCategory] = useState<CategoryOrSource>(rule.category)
@@ -57,6 +69,9 @@ export function EditRecurringModal({
       : 1
   })
   const [endDate, setEndDate] = useState(rule.endDate ?? '')
+  const [selectedMemberEmail, setSelectedMemberEmail] = useState(() =>
+    rule.createdByEmail.trim().toLowerCase()
+  )
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -79,6 +94,15 @@ export function EditRecurringModal({
       if (!valid) setCategory('Vacation' as SavingsCategory)
     }
   }
+
+  const selectedMember =
+    memberOptions.find((m) => m.email === selectedMemberEmail) ?? null
+  const resolvedCreatedByName = selectedMember
+    ? selectedMember.displayName
+    : rule.createdByName
+  const resolvedCreatedByEmail = selectedMember
+    ? selectedMember.email
+    : rule.createdByEmail
 
   const parsedAmount = parseFloat(amountStr)
   const isEndDateInvalid = Boolean(
@@ -103,6 +127,8 @@ export function EditRecurringModal({
       dayOfMonth: frequency === 'monthly' ? dayOfMonth : null,
       startDate,
       endDate: endDate || null,
+      createdByName: resolvedCreatedByName,
+      createdByEmail: resolvedCreatedByEmail,
       updatedAt: Date.now(),
     })
   }
@@ -134,11 +160,6 @@ export function EditRecurringModal({
             >
               Edit Recurring Rule
             </h2>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500">
-              Created by{' '}
-              {getShortName(rule.createdByName, rule.createdByEmail)} (
-              {rule.createdByEmail})
-            </p>
           </div>
           <button
             type="button"
@@ -355,6 +376,15 @@ export function EditRecurringModal({
               End date must be on or after the start date.
             </p>
           )}
+
+          {/* Attributed to */}
+          <MemberPicker
+            idPrefix="edit-recurring-member"
+            label="Attributed to"
+            members={memberOptions}
+            selectedEmail={selectedMemberEmail}
+            onSelect={(member) => setSelectedMemberEmail(member.email)}
+          />
 
           <p className="text-[11px] text-slate-400 dark:text-slate-500">
             Updates apply to future entries only; past logged entries stay

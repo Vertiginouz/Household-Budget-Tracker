@@ -579,8 +579,34 @@ def main() -> None:
             page.locator("#edit-modal-title").wait_for(state="detached", timeout=3000)
             print("PASS: Scenario G - Convert manual/past entries, Edit Rule shortcut & deleted-rule handling verified")
 
-            # Log one one-off entry dated today for EditTransactionModal layout audit
+            # Scenario H: Member attribution & reassignment (LogTab, HistoryTab, OverviewTab, SpendingTab, EditRecurringModal)
             page.locator("#nav-tab-log").click()
+            page.locator("#log-amount-input").wait_for(timeout=5000)
+            assert page.locator('[data-testid="log-member-option"]').count() == 2
+            assert page.locator("#log-member-awong605").get_attribute("aria-pressed") == "true"
+            assert page.locator("#log-member-sokolovadi93").get_attribute("aria-pressed") == "false"
+
+            # Log an entry on partner's behalf via LogTab member switcher
+            page.locator("#log-type-expense").click()
+            page.locator("#log-amount-input").fill("30")
+            page.locator("#pill-dining-out").click()
+            page.locator("#log-note-input").fill("Partner Lunch")
+            page.locator("#log-date-input").fill("2026-05-07")
+            page.locator("#log-member-sokolovadi93").click()
+            assert page.locator("#log-member-sokolovadi93").get_attribute("aria-pressed") == "true"
+            assert page.locator("#log-member-awong605").get_attribute("aria-pressed") == "false"
+            page.locator("#log-submit-btn").click()
+            page.locator("#log-confirm-popup").wait_for(timeout=5000)
+
+            partner_lunch_tx = next(
+                t for t in state["transactions"].values() if t["note"] == "Partner Lunch"
+            )
+            assert partner_lunch_tx["loggedByEmail"] == "sokolovadi93@gmail.com"
+            assert partner_lunch_tx["loggedByName"] == "sokolovadi93"
+            # Switcher resets back to signed-in user after quick-logging
+            assert page.locator("#log-member-awong605").get_attribute("aria-pressed") == "true"
+
+            # Log one one-off entry dated today with default attribution (used in Overview split & Scenario I)
             page.locator("#log-type-expense").click()
             page.locator("#log-amount-input").fill("6.50")
             page.locator("#pill-dining-out").click()
@@ -589,7 +615,101 @@ def main() -> None:
             page.locator("#log-submit-btn").click()
             page.locator("#log-confirm-popup").wait_for(timeout=5000)
 
-            # Scenario H: Dark & Light mobile layout audit (375x812) + tablet (768x1024) + desktop (1280x800)
+            # Reassign an existing recurring occurrence in HistoryTab via EditTransactionModal
+            may7_tx_before = state["transactions"][expected_may7_id]
+            may7_created_at = may7_tx_before["createdAt"]
+            page.locator("#nav-tab-history").click()
+            may7_row = page.locator(f'[data-tx-id="{expected_may7_id}"]')
+            may7_pill = may7_row.locator('[data-testid="history-member-pill"]')
+            assert may7_pill.get_attribute("data-member-tone") == "primary"
+            assert may7_pill.inner_text().strip() == "Alex"
+
+            may7_row.get_by_label("Edit Manual Groceries").click()
+            page.locator("#edit-modal-title").wait_for(timeout=3000)
+            assert page.locator('[data-testid="edit-tx-member-option"]').count() == 2
+            assert page.locator("#edit-tx-member-awong605").get_attribute("aria-pressed") == "true"
+            assert page.locator("#edit-tx-member-sokolovadi93").get_attribute("aria-pressed") == "false"
+            page.locator("#edit-tx-member-sokolovadi93").click()
+            assert page.locator("#edit-tx-member-sokolovadi93").get_attribute("aria-pressed") == "true"
+            page.locator("#edit-tx-save-btn").click()
+            page.locator("#edit-modal-title").wait_for(state="detached", timeout=5000)
+
+            # History badge, tone & state update immediately while preserving id, createdAt, and recurring metadata
+            assert may7_pill.inner_text().strip() == "sokolovadi93"
+            assert may7_pill.get_attribute("data-member-tone") == "secondary"
+            may7_tx_after = state["transactions"][expected_may7_id]
+            assert may7_tx_after["loggedByEmail"] == "sokolovadi93@gmail.com"
+            assert may7_tx_after["loggedByName"] == "sokolovadi93"
+            assert may7_tx_after["createdAt"] == may7_created_at
+            assert may7_tx_after["isRecurring"] is True
+            assert may7_tx_after["recurringRuleId"] == new_groceries_rule["id"]
+
+            # History search matches reassigned member name/email
+            page.locator("#history-search-input").fill("sokolovadi93")
+            assert page.locator(f'[data-tx-id="{expected_may7_id}"]').is_visible()
+            assert page.locator('[data-testid="history-tx-row"]', has_text="Partner Lunch").is_visible()
+            assert page.locator(f'[data-tx-id="{orig_manual_id}"]').count() == 0
+            page.get_by_label("Clear search").click()
+
+            # OverviewTab Household Split (May 2026: Alex $6.50 = 7%, sokolovadi93 $82.25 = 93%, Total $88.75)
+            page.locator("#nav-tab-overview").click()
+            assert page.get_by_text("May 2026").is_visible()
+            split_expenses = page.locator("#split-expenses")
+            assert split_expenses.get_by_text("$88.75").is_visible()
+            assert split_expenses.get_by_text("$6.50").is_visible()
+            assert split_expenses.get_by_text("(7%)").is_visible()
+            assert split_expenses.get_by_text("$82.25").is_visible()
+            assert split_expenses.get_by_text("(93%)").is_visible()
+
+            # SpendingTab shows reassigned attribution under category breakdown
+            page.locator("#nav-tab-spending").click()
+            page.locator("#spending-cat-groceries").click()
+            assert page.get_by_text("Manual Groceries").first.is_visible()
+            assert page.get_by_text("sokolovadi93").first.is_visible()
+
+            # Reassign Gym Membership recurring rule in EditRecurringModal -> applies to next auto-logged occurrence only
+            gym_orig_tx = next(
+                t for t in state["transactions"].values() if t["note"] == "Gym Membership"
+            )
+            assert gym_orig_tx["loggedByEmail"] == "awong605@gmail.com"
+
+            page.locator("#nav-tab-recurring").click()
+            gym_card = page.locator(f'#recurring-group-expense [data-rule-id="{gym_rule["id"]}"]')
+            gym_pill = gym_card.locator('[data-testid="rule-member-pill"]')
+            assert gym_pill.get_attribute("data-member-tone") == "primary"
+            assert "By Alex" in gym_pill.inner_text()
+
+            gym_card.locator('[data-testid="rule-edit-btn"]').click()
+            page.locator("#edit-recurring-title").wait_for(timeout=3000)
+            assert page.locator('[data-testid="edit-recurring-member-option"]').count() == 2
+            assert page.locator("#edit-recurring-member-awong605").get_attribute("aria-pressed") == "true"
+            page.locator("#edit-recurring-member-sokolovadi93").click()
+            assert page.locator("#edit-recurring-member-sokolovadi93").get_attribute("aria-pressed") == "true"
+            page.locator("#edit-recurring-save-btn").click()
+            page.locator("#edit-recurring-title").wait_for(state="detached", timeout=5000)
+
+            assert state["recurringRules"][gym_rule["id"]]["createdByEmail"] == "sokolovadi93@gmail.com"
+            assert state["recurringRules"][gym_rule["id"]]["createdByName"] == "sokolovadi93"
+            assert gym_pill.get_attribute("data-member-tone") == "secondary"
+            assert "By sokolovadi93" in gym_pill.inner_text()
+
+            # Advance today to 2026-05-10 -> new auto-logged occurrence uses sokolovadi93, prior stays Alex
+            state["today"] = "2026-05-10"
+            page.reload(wait_until="domcontentloaded")
+            page.locator("#log-amount-input").wait_for(timeout=8000)
+            expected_gym_may10_id = f"recurring_{gym_rule['id']}_2026-05-10"
+            deadline = time.time() + 5.0
+            while expected_gym_may10_id not in state["transactions"] and time.time() < deadline:
+                page.wait_for_timeout(100)
+
+            assert expected_gym_may10_id in state["transactions"]
+            assert state["transactions"][expected_gym_may10_id]["loggedByEmail"] == "sokolovadi93@gmail.com"
+            assert state["transactions"][expected_gym_may10_id]["loggedByName"] == "sokolovadi93"
+            assert state["transactions"][gym_orig_tx["id"]]["loggedByEmail"] == "awong605@gmail.com"
+            assert state["transactions"][gym_orig_tx["id"]]["loggedByName"] == "Alex Wong"
+            print("PASS: Scenario H - Member attribution switcher & reassignment verified across Log, History, Overview, Spending & Recurring")
+
+            # Scenario I: Dark & Light mobile layout audit (375x812) + tablet (768x1024) + desktop (1280x800)
             for theme_name, btn_id, expect_dark in [
                 ("dark", "#theme-btn-dark", True),
                 ("light", "#theme-btn-light", False),
@@ -638,7 +758,7 @@ def main() -> None:
             assert len(firebase_requests) == 0, f"Unexpected Firebase/Google requests: {firebase_requests}"
             assert len(console_errors) == 0, f"Console errors observed: {console_errors}"
             assert len(page_errors) == 0, f"Uncaught page errors observed: {page_errors}"
-            print("PASS: Scenario H - Dark/Light mobile, tablet & desktop layouts clean, 0 console errors, 0 Firebase requests")
+            print("PASS: Scenario I - Dark/Light mobile, tablet & desktop layouts clean, 0 console errors, 0 Firebase requests")
 
             browser.close()
     finally:

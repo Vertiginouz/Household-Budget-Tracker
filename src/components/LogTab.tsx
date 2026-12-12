@@ -15,7 +15,7 @@ import {
   isExcludedFromLeftover,
   SAVINGS_CATEGORIES,
 } from '../data/categories'
-import { getMemberTone, getShortName } from '../lib/firebase'
+import { getShortName } from '../lib/firebase'
 import type {
   CategoryOrSource,
   ExpenseCategory,
@@ -36,14 +36,17 @@ import {
   getMonthKey,
   getTodayISO,
 } from '../utils/format'
+import type { HouseholdMember } from '../utils/members'
 import {
   formatDayOrdinal,
   isValidISODate,
   parseISODate,
 } from '../utils/recurring'
+import { MemberPicker } from './MemberPicker'
 
 interface LogTabProps {
   user: HouseholdUser
+  members: HouseholdMember[]
   transactions: Transaction[]
   recurringCount: number
   initialRecurring?: boolean
@@ -72,6 +75,7 @@ const DAYS_OF_MONTH = Array.from({ length: 31 }, (_, i) => i + 1)
 
 export function LogTab({
   user,
+  members,
   transactions,
   recurringCount,
   initialRecurring = false,
@@ -88,6 +92,23 @@ export function LogTab({
     useState<SavingsCategory>('Vacation')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(getTodayISO)
+  const defaultMemberEmail = user.email.trim().toLowerCase()
+  const [memberSelection, setMemberSelection] = useState<{
+    userEmail: string
+    selectedEmail: string
+  } | null>(null)
+  const selectedMemberEmail =
+    memberSelection && memberSelection.userEmail === defaultMemberEmail
+      ? memberSelection.selectedEmail
+      : defaultMemberEmail
+  const setSelectedMemberEmail = (email: string) => {
+    const normalized = email.trim().toLowerCase()
+    setMemberSelection(
+      normalized === defaultMemberEmail
+        ? null
+        : { userEmail: defaultMemberEmail, selectedEmail: normalized }
+    )
+  }
 
   // Recurring controls
   const [isRecurring, setIsRecurring] = useState(initialRecurring)
@@ -172,9 +193,14 @@ export function LogTab({
           ? incomeSource
           : savingsCategory
 
+    const activeMember =
+      members.find((m) => m.email === selectedMemberEmail) ??
+      members.find((m) => m.email === user.email.trim().toLowerCase())
     const authorName =
-      user.displayName || getShortName(user.displayName, user.email)
-    const authorEmail = user.email.toLowerCase()
+      activeMember?.displayName ||
+      user.displayName ||
+      getShortName(user.displayName, user.email)
+    const authorEmail = (activeMember?.email || user.email).toLowerCase()
     const roundedAmount = Math.round(parsedAmount * 100) / 100
 
     if (isRecurring) {
@@ -214,6 +240,7 @@ export function LogTab({
       setEndDate('')
       setIsRecurring(false)
       setDayCustomized(false)
+      setSelectedMemberEmail(user.email.trim().toLowerCase())
       return
     }
 
@@ -238,6 +265,7 @@ export function LogTab({
     showToast(message)
     setAmountStr('')
     setNote('')
+    setSelectedMemberEmail(user.email.trim().toLowerCase())
   }
 
   const activeItems =
@@ -285,8 +313,6 @@ export function LogTab({
   const recentTx = [...transactions]
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
     .slice(0, 5)
-
-  const userTone = getMemberTone(user.email)
 
   return (
     <div className="animate-tab-enter grid grid-cols-1 items-start gap-5 md:grid-cols-12">
@@ -488,58 +514,37 @@ export function LogTab({
               />
             </div>
 
-            <div
-              className={`grid grid-cols-1 gap-4 ${isRecurring ? '' : 'sm:grid-cols-2'}`}
-            >
-              {/* Date (shown for one-off entries; Start Date handles recurring) */}
-              {!isRecurring && (
-                <div>
-                  <label
-                    htmlFor="log-date-input"
-                    className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400"
-                  >
-                    <Calendar className="h-3.5 w-3.5" />
-                    <span>Date</span>
-                  </label>
-                  <input
-                    id="log-date-input"
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-colors focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-900"
-                    required
-                  />
-                </div>
-              )}
-
-              {/* Automatic User Attribution */}
+            {/* Date (shown for one-off entries; Start Date handles recurring) */}
+            {!isRecurring && (
               <div>
-                <span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                  <UserCheck className="h-3.5 w-3.5" />
-                  <span>Logged automatically as</span>
-                </span>
-                <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-900/50">
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white ${
-                      userTone === 'primary' ? 'bg-indigo-500' : 'bg-teal-500'
-                    }`}
-                  >
-                    {getShortName(user.displayName, user.email)
-                      .charAt(0)
-                      .toUpperCase()}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      {user.displayName ||
-                        getShortName(user.displayName, user.email)}
-                    </p>
-                    <p className="truncate text-[10px] text-slate-400 dark:text-slate-500">
-                      {user.email}
-                    </p>
-                  </div>
-                </div>
+                <label
+                  htmlFor="log-date-input"
+                  className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400"
+                >
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>Date</span>
+                </label>
+                <input
+                  id="log-date-input"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 transition-colors focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:bg-slate-900"
+                  required
+                />
               </div>
-            </div>
+            )}
+
+            {/* Member Attribution Switcher */}
+            <MemberPicker
+              idPrefix="log-member"
+              label={isRecurring ? 'Attributed to' : 'Logged by'}
+              icon={<UserCheck className="h-3.5 w-3.5" />}
+              members={members}
+              selectedEmail={selectedMemberEmail}
+              onSelect={(member) => setSelectedMemberEmail(member.email)}
+              compact
+            />
           </div>
 
           {/* Make Recurring Card */}

@@ -1,5 +1,5 @@
 {
-  "version": "1.6",
-  "releasedAt": "2026-12-10",
-  "changelog": "Convert existing entries into recurring schedules from Edit Entry, plus an Edit Rule shortcut"
+  "version": "1.7",
+  "releasedAt": "2026-12-12",
+  "changelog": "Reassign which household member logged an entry, recurring rule, or quick log"
 }

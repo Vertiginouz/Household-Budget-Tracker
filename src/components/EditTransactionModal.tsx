@@ -6,7 +6,10 @@ import {
   isExcludedFromLeftover,
   SAVINGS_CATEGORIES,
 } from '../data/categories'
-import { getShortName } from '../lib/firebase'
+import {
+  getMemberPickerOptions,
+  type HouseholdMember,
+} from '../utils/members'
 import type {
   CategoryOrSource,
   ExpenseCategory,
@@ -26,10 +29,12 @@ import {
   parseISODate,
   type RecurringConversionSchedule,
 } from '../utils/recurring'
+import { MemberPicker } from './MemberPicker'
 
 interface EditTransactionModalProps {
   transaction: Transaction
   linkedRule: RecurringRule | null
+  members: HouseholdMember[]
   onSave: (updated: Transaction) => void
   onConvertToRecurring: (
     updated: Transaction,
@@ -55,11 +60,18 @@ const DAYS_OF_MONTH = Array.from({ length: 31 }, (_, i) => i + 1)
 export function EditTransactionModal({
   transaction,
   linkedRule,
+  members,
   onSave,
   onConvertToRecurring,
   onEditRule,
   onClose,
 }: EditTransactionModalProps) {
+  const memberOptions = getMemberPickerOptions(
+    members,
+    transaction.loggedByEmail,
+    transaction.loggedByName
+  )
+
   const [type, setType] = useState<TransactionType>(transaction.type)
   const [amountStr, setAmountStr] = useState(String(transaction.amount))
   const [category, setCategory] = useState<CategoryOrSource>(
@@ -67,6 +79,9 @@ export function EditTransactionModal({
   )
   const [note, setNote] = useState(transaction.note)
   const [date, setDate] = useState(transaction.date)
+  const [selectedMemberEmail, setSelectedMemberEmail] = useState(() =>
+    transaction.loggedByEmail.trim().toLowerCase()
+  )
 
   // Conversion schedule controls (available for one-off & orphaned recurring entries)
   const [makeRecurring, setMakeRecurring] = useState(false)
@@ -115,6 +130,15 @@ export function EditTransactionModal({
     }
   }
 
+  const selectedMember =
+    memberOptions.find((m) => m.email === selectedMemberEmail) ?? null
+  const resolvedLoggedByName = selectedMember
+    ? selectedMember.displayName
+    : transaction.loggedByName
+  const resolvedLoggedByEmail = selectedMember
+    ? selectedMember.email
+    : transaction.loggedByEmail
+
   const parsedAmount = parseFloat(amountStr)
   const isValidAmount = !Number.isNaN(parsedAmount) && parsedAmount > 0
   const isDateValid = isValidISODate(date)
@@ -147,8 +171,8 @@ export function EditTransactionModal({
             endDate: endDate && isValidISODate(endDate) ? endDate : null,
             paused: false,
             lastGeneratedDate: getConversionLastGeneratedDate(date, todayISO),
-            createdByName: transaction.loggedByName,
-            createdByEmail: transaction.loggedByEmail,
+            createdByName: resolvedLoggedByName,
+            createdByEmail: resolvedLoggedByEmail,
             createdAt: transaction.createdAt,
           },
           todayISO
@@ -165,6 +189,8 @@ export function EditTransactionModal({
       category,
       note: note.trim(),
       date,
+      loggedByName: resolvedLoggedByName,
+      loggedByEmail: resolvedLoggedByEmail,
     }
     if (canConvertToRecurring && makeRecurring) {
       onConvertToRecurring(updatedTx, {
@@ -204,14 +230,6 @@ export function EditTransactionModal({
             >
               Edit Entry
             </h2>
-            <p className="truncate text-[11px] text-slate-400 dark:text-slate-500">
-              Logged by{' '}
-              {getShortName(
-                transaction.loggedByName,
-                transaction.loggedByEmail
-              )}{' '}
-              ({transaction.loggedByEmail})
-            </p>
             {hasActiveRule && linkedRule && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <p className="inline-flex items-center gap-1 rounded-full bg-indigo-500/12 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
@@ -367,6 +385,15 @@ export function EditTransactionModal({
               required
             />
           </div>
+
+          {/* Logged by */}
+          <MemberPicker
+            idPrefix="edit-tx-member"
+            label="Logged by"
+            members={memberOptions}
+            selectedEmail={selectedMemberEmail}
+            onSelect={(member) => setSelectedMemberEmail(member.email)}
+          />
 
           {/* Compact Make Recurring Card (one-off or orphaned recurring entries) */}
           {canConvertToRecurring && (
