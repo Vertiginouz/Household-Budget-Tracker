@@ -1,5 +1,5 @@
 {
-  "version": "1.8.1",
+  "version": "1.8.2",
   "releasedAt": "2026-12-12",
-  "changelog": "Fixed gap in Spending donut chart caused by legacy categories and tiny slices"
+  "changelog": "Set Overview tab as the default home page when loading or refreshing the app"
 }

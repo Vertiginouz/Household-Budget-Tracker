@@ -115,7 +115,7 @@ export function App() {
   const mockActive = isMockModeActive()
   const { theme, setTheme } = useTheme()
   const appUpdate = useAppUpdate()
-  const [activeTab, setActiveTab] = useState<TabId>('log')
+  const [activeTab, setActiveTab] = useState<TabId>('overview')
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey)
 
   // Auth state

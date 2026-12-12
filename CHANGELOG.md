@@ -2,6 +2,9 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v1.8.2] - 2026-12-12
+- Set the Overview tab as the default home page when opening or refreshing the app
+
 ## [v1.8.1] - 2026-12-12
 - Fixed Spending donut chart gap by normalizing legacy expense categories (such as Health/Personal → Health) and keeping tiny category slices visible so the ring always sums to 100%
 
