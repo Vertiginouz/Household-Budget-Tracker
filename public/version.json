@@ -1,5 +1,5 @@
 {
-  "version": "1.9",
+  "version": "1.9.1",
   "releasedAt": "2026-12-12",
-  "changelog": "Make Overview the homepage (first tab) and add a toggle to include or exclude Savings from Leftover while keeping pre-tax retirement always excluded"
+  "changelog": "Fix Spending donut chart slice alignment by rendering exact SVG arc paths instead of dashed circle strokes"
 }

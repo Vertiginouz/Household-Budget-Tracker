@@ -91,12 +91,85 @@ export interface DonutSegmentLayout<T extends { spent: number }> {
   startLength: number
   endLength: number
   gap: number
+  startAngle: number
+  endAngle: number
+  isFullCircle: boolean
 }
 
 export interface DonutLayoutOptions {
   radius?: number
   gap?: number
   minVisibleLength?: number
+}
+
+export interface DonutSegmentPathOptions {
+  cx: number
+  cy: number
+  innerRadius: number
+  outerRadius: number
+  startAngle: number
+  endAngle: number
+  isFullCircle?: boolean
+}
+
+function formatSvgCoord(value: number): string {
+  const rounded = Math.round(value * 10000) / 10000
+  return Object.is(rounded, -0) ? '0' : String(rounded)
+}
+
+export function describeDonutSegmentPath({
+  cx,
+  cy,
+  innerRadius,
+  outerRadius,
+  startAngle,
+  endAngle,
+  isFullCircle = false,
+}: DonutSegmentPathOptions): string {
+  const sweep = endAngle - startAngle
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(innerRadius) ||
+    !Number.isFinite(outerRadius) ||
+    innerRadius < 0 ||
+    outerRadius <= innerRadius ||
+    (!isFullCircle && (!Number.isFinite(sweep) || sweep <= 0))
+  ) {
+    return ''
+  }
+
+  const f = formatSvgCoord
+  if (isFullCircle || sweep >= Math.PI * 2 - 1e-6) {
+    return [
+      `M ${f(cx)} ${f(cy - outerRadius)}`,
+      `A ${f(outerRadius)} ${f(outerRadius)} 0 1 1 ${f(cx)} ${f(cy + outerRadius)}`,
+      `A ${f(outerRadius)} ${f(outerRadius)} 0 1 1 ${f(cx)} ${f(cy - outerRadius)}`,
+      'Z',
+      `M ${f(cx)} ${f(cy - innerRadius)}`,
+      `A ${f(innerRadius)} ${f(innerRadius)} 0 1 0 ${f(cx)} ${f(cy + innerRadius)}`,
+      `A ${f(innerRadius)} ${f(innerRadius)} 0 1 0 ${f(cx)} ${f(cy - innerRadius)}`,
+      'Z',
+    ].join(' ')
+  }
+
+  const largeArcFlag = sweep > Math.PI ? 1 : 0
+  const x0Out = cx + outerRadius * Math.cos(startAngle)
+  const y0Out = cy + outerRadius * Math.sin(startAngle)
+  const x1Out = cx + outerRadius * Math.cos(endAngle)
+  const y1Out = cy + outerRadius * Math.sin(endAngle)
+  const x1In = cx + innerRadius * Math.cos(endAngle)
+  const y1In = cy + innerRadius * Math.sin(endAngle)
+  const x0In = cx + innerRadius * Math.cos(startAngle)
+  const y0In = cy + innerRadius * Math.sin(startAngle)
+
+  return [
+    `M ${f(x0Out)} ${f(y0Out)}`,
+    `A ${f(outerRadius)} ${f(outerRadius)} 0 ${largeArcFlag} 1 ${f(x1Out)} ${f(y1Out)}`,
+    `L ${f(x1In)} ${f(y1In)}`,
+    `A ${f(innerRadius)} ${f(innerRadius)} 0 ${largeArcFlag} 0 ${f(x0In)} ${f(y0In)}`,
+    'Z',
+  ].join(' ')
 }
 
 export function computeDonutSegments<T extends { spent: number }>(
@@ -120,6 +193,9 @@ export function computeDonutSegments<T extends { spent: number }>(
         startLength: 0,
         endLength: circumference,
         gap: 0,
+        startAngle: -Math.PI / 2,
+        endAngle: (3 * Math.PI) / 2,
+        isFullCircle: true,
       },
     ]
   }
@@ -178,6 +254,9 @@ export function computeDonutSegments<T extends { spent: number }>(
       startLength,
       endLength,
       gap: effectiveGap,
+      startAngle: -Math.PI / 2 + startLength / radius,
+      endAngle: -Math.PI / 2 + endLength / radius,
+      isFullCircle: false,
     })
     cursor = endLength + effectiveGap
   }
