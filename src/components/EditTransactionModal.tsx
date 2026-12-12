@@ -29,6 +29,7 @@ import {
   parseISODate,
   type RecurringConversionSchedule,
 } from '../utils/recurring'
+import { normalizeExpenseCategory } from '../utils/spending'
 import { MemberPicker } from './MemberPicker'
 
 interface EditTransactionModalProps {
@@ -74,8 +75,10 @@ export function EditTransactionModal({
 
   const [type, setType] = useState<TransactionType>(transaction.type)
   const [amountStr, setAmountStr] = useState(String(transaction.amount))
-  const [category, setCategory] = useState<CategoryOrSource>(
-    transaction.category
+  const [category, setCategory] = useState<CategoryOrSource>(() =>
+    transaction.type === 'expense'
+      ? normalizeExpenseCategory(transaction.category)
+      : transaction.category
   )
   const [note, setNote] = useState(transaction.note)
   const [date, setDate] = useState(transaction.date)

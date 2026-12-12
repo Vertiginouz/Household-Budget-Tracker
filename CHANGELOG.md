@@ -2,6 +2,9 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v1.8.1] - 2026-12-12
+- Fixed Spending donut chart gap by normalizing legacy expense categories (such as Health/Personal → Health) and keeping tiny category slices visible so the ring always sums to 100%
+
 ## [v1.8] - 2026-12-12
 - Added per-account Display Size scaling (100%, 112.5%, and 125%) stored per device so each household member can independently adjust UI and font sizes
 

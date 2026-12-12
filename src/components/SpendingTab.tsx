@@ -8,6 +8,10 @@ import {
   formatShortDate,
   getMonthKey,
 } from '../utils/format'
+import {
+  computeDonutSegments,
+  normalizeExpenseCategory,
+} from '../utils/spending'
 import { MonthSelector } from './MonthSelector'
 
 interface SpendingTabProps {
@@ -38,7 +42,9 @@ export function SpendingTab({
   const totalSpending = monthExpenses.reduce((sum, t) => sum + t.amount, 0)
 
   const categoryBreakdown = EXPENSE_CATEGORIES.map((meta) => {
-    const items = monthExpenses.filter((t) => t.category === meta.id)
+    const items = monthExpenses.filter(
+      (t) => normalizeExpenseCategory(t.category) === meta.id
+    )
     const spent = items.reduce((sum, t) => sum + t.amount, 0)
     const pct = totalSpending > 0 ? (spent / totalSpending) * 100 : 0
     const limit = categoryLimits[meta.id]
@@ -57,27 +63,7 @@ export function SpendingTab({
   const radius = 68
   const strokeWidth = 20
   const circumference = 2 * Math.PI * radius
-  const donutSegments = activeSegments.reduce<
-    Array<{
-      seg: (typeof activeSegments)[number]
-      visibleLength: number
-      dashOffset: number
-      nextOffset: number
-    }>
-  >((acc, seg) => {
-    const startFraction = acc.length > 0 ? acc[acc.length - 1].nextOffset : 0
-    const segmentFraction = seg.spent / totalSpending
-    const dashLength = segmentFraction * circumference
-    const gap = activeSegments.length > 1 ? 2.5 : 0
-    const visibleLength = Math.max(0, dashLength - gap)
-    acc.push({
-      seg,
-      visibleLength,
-      dashOffset: -(startFraction * circumference),
-      nextOffset: startFraction + segmentFraction,
-    })
-    return acc
-  }, [])
+  const donutSegments = computeDonutSegments(activeSegments, { radius })
 
   const startEditingLimit = (
     e: React.MouseEvent,
@@ -421,7 +407,7 @@ export function SpendingTab({
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                   <p className="truncate text-[0.8125rem] font-medium text-slate-800 dark:text-slate-100">
-                                    {tx.note || tx.category}
+                                    {tx.note || meta.label}
                                   </p>
                                   {isRecurring && (
                                     <Repeat

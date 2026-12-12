@@ -14,6 +14,7 @@ import {
 import { resolveHouseholdMembers } from '../utils/members'
 import type { HouseholdUser, RecurringRule, Transaction } from '../types'
 import { formatCurrency, getMonthKey } from '../utils/format'
+import { normalizeExpenseCategory } from '../utils/spending'
 import { MonthSelector } from './MonthSelector'
 
 interface OverviewTabProps {
@@ -88,7 +89,11 @@ export function OverviewTab({
   const expenseSegments = EXPENSE_CATEGORIES.map((meta) => ({
     meta,
     amount: monthTx
-      .filter((t) => t.type === 'expense' && t.category === meta.id)
+      .filter(
+        (t) =>
+          t.type === 'expense' &&
+          normalizeExpenseCategory(t.category) === meta.id
+      )
       .reduce((sum, t) => sum + t.amount, 0),
   }))
     .filter((s) => s.amount > 0)
@@ -180,7 +185,11 @@ export function OverviewTab({
   // Top 3 spending categories preview for wider screens
   const topCategories = EXPENSE_CATEGORIES.map((meta) => {
     const spent = monthTx
-      .filter((t) => t.type === 'expense' && t.category === meta.id)
+      .filter(
+        (t) =>
+          t.type === 'expense' &&
+          normalizeExpenseCategory(t.category) === meta.id
+      )
       .reduce((sum, t) => sum + t.amount, 0)
     return {
       meta,

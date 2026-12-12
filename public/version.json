@@ -1,5 +1,5 @@
 {
-  "version": "1.8",
+  "version": "1.8.1",
   "releasedAt": "2026-12-12",
-  "changelog": "Added per-account Display Size scaling (100%, 112.5%, 125%) for improved readability"
+  "changelog": "Fixed gap in Spending donut chart caused by legacy categories and tiny slices"
 }

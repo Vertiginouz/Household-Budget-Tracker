@@ -32,6 +32,7 @@ import type {
   IncomeSource,
   SavingsCategory,
 } from '../types'
+import { normalizeExpenseCategory } from '../utils/spending'
 
 export interface CategoryMeta<T extends string = string> {
   id: T
@@ -294,10 +295,13 @@ export const DEFAULT_CATEGORY_LIMITS: CategoryLimits = {
 
 export function getCategoryMeta(category: string): CategoryMeta {
   if (category === SAVINGS_META.id) return SAVINGS_META
-  const normalized = category === 'Health/Personal' ? 'Health' : category
-  const found =
-    EXPENSE_CATEGORIES.find((c) => c.id === normalized) ||
-    INCOME_SOURCES.find((c) => c.id === normalized) ||
-    SAVINGS_CATEGORIES.find((c) => c.id === normalized)
-  return found ?? EXPENSE_CATEGORIES[EXPENSE_CATEGORIES.length - 1]
+  const nonExpense =
+    INCOME_SOURCES.find((c) => c.id === category) ||
+    SAVINGS_CATEGORIES.find((c) => c.id === category)
+  if (nonExpense) return nonExpense
+  const normalizedExpense = normalizeExpenseCategory(category)
+  return (
+    EXPENSE_CATEGORIES.find((c) => c.id === normalizedExpense) ??
+    EXPENSE_CATEGORIES[EXPENSE_CATEGORIES.length - 1]
+  )
 }

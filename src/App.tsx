@@ -64,6 +64,10 @@ import {
   RECURRING_RULE_DOC_PREFIX,
   type RecurringConversionSchedule,
 } from './utils/recurring'
+import {
+  normalizeCategoryLimits,
+  normalizeExpenseCategory,
+} from './utils/spending'
 
 function toFirestoreTransactionPayload(tx: Omit<Transaction, 'id'>) {
   const payload: Record<string, unknown> = {
@@ -264,7 +268,10 @@ export function App() {
           id: docSnap.id,
           type,
           amount: Number(data.amount) || 0,
-          category: data.category ?? 'Other',
+          category:
+            type === 'expense'
+              ? normalizeExpenseCategory(data.category)
+              : (data.category ?? 'Other'),
           note: String(data.note ?? ''),
           date: String(data.date ?? ''),
           loggedByName: String(data.loggedByName ?? 'Member'),
@@ -288,7 +295,9 @@ export function App() {
           const data = docSnap.data()
           if (docSnap.id === 'budgets') {
             if (data.limits && typeof data.limits === 'object') {
-              nextLimits = data.limits as CategoryLimits
+              nextLimits = normalizeCategoryLimits(
+                data.limits as Record<string, unknown>
+              )
             }
             continue
           }
@@ -318,7 +327,10 @@ export function App() {
               id: ruleId,
               type: ruleType,
               amount: Number(data.amount) || 0,
-              category: data.category ?? 'Other',
+              category:
+                ruleType === 'expense'
+                  ? normalizeExpenseCategory(data.category)
+                  : (data.category ?? 'Other'),
               note: String(data.note ?? ''),
               frequency: freq,
               dayOfMonth:

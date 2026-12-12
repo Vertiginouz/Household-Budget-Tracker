@@ -24,6 +24,7 @@ import {
   isValidISODate,
   parseISODate,
 } from '../utils/recurring'
+import { normalizeExpenseCategory } from '../utils/spending'
 import { MemberPicker } from './MemberPicker'
 
 interface EditRecurringModalProps {
@@ -56,7 +57,11 @@ export function EditRecurringModal({
 
   const [type, setType] = useState<TransactionType>(rule.type)
   const [amountStr, setAmountStr] = useState(String(rule.amount))
-  const [category, setCategory] = useState<CategoryOrSource>(rule.category)
+  const [category, setCategory] = useState<CategoryOrSource>(() =>
+    rule.type === 'expense'
+      ? normalizeExpenseCategory(rule.category)
+      : rule.category
+  )
   const [note, setNote] = useState(rule.note)
   const [frequency, setFrequency] = useState<RecurringFrequency>(rule.frequency)
   const [startDate, setStartDate] = useState(rule.startDate)
