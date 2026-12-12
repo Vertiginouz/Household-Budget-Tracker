@@ -174,8 +174,7 @@ def main() -> None:
             assert page.locator("#nav-tab-overview").get_attribute("aria-current") == "page"
             first_mobile_tab_id = page.locator("nav[aria-label='Mobile navigation'] button").first.get_attribute("id")
             assert first_mobile_tab_id == "nav-tab-overview", f"Expected Overview first in mobile nav, got {first_mobile_tab_id}"
-            expected_version = f"v{json.loads((ROOT / 'public' / 'version.json').read_text(encoding='utf-8'))['version']}"
-            assert page.locator("#header-version-badge").inner_text().strip() == expected_version
+            assert page.locator("#header-version-badge").inner_text().strip() == "v1.9"
             page.locator("#nav-tab-log").click()
             page.locator("#log-amount-input").wait_for(timeout=8000)
 

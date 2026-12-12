@@ -10,7 +10,6 @@ import {
 } from '../utils/format'
 import {
   computeDonutSegments,
-  describeDonutSegmentPath,
   normalizeExpenseCategory,
 } from '../utils/spending'
 import { MonthSelector } from './MonthSelector'
@@ -63,6 +62,7 @@ export function SpendingTab({
   // Donut SVG math
   const radius = 68
   const strokeWidth = 20
+  const circumference = 2 * Math.PI * radius
   const donutSegments = computeDonutSegments(activeSegments, { radius })
 
   const startEditingLimit = (
@@ -104,7 +104,7 @@ export function SpendingTab({
             <div className="relative flex h-48 w-48 items-center justify-center md:h-56 md:w-56">
               <svg
                 viewBox="0 0 180 180"
-                className="h-full w-full"
+                className="h-full w-full -rotate-90"
                 role="img"
                 aria-label="Monthly spending breakdown donut chart"
               >
@@ -120,41 +120,36 @@ export function SpendingTab({
                 />
 
                 {/* Category segments */}
-                {donutSegments.map(
-                  ({ seg, startAngle, endAngle, isFullCircle }) => {
-                    const isSelected = expandedCategory === seg.meta.id
-                    const isHighlighted = !expandedCategory || isSelected
-                    const segmentThickness = isSelected
-                      ? strokeWidth + 3
-                      : strokeWidth
-                    const pathData = describeDonutSegmentPath({
-                      cx: 90,
-                      cy: 90,
-                      innerRadius: radius - segmentThickness / 2,
-                      outerRadius: radius + segmentThickness / 2,
-                      startAngle,
-                      endAngle,
-                      isFullCircle,
-                    })
+                {donutSegments.map(({ seg, visibleLength, dashOffset }) => {
+                  const isHighlighted =
+                    !expandedCategory || expandedCategory === seg.meta.id
 
-                    return (
-                      <path
-                        key={seg.meta.id}
-                        d={pathData}
-                        fill={seg.meta.color}
-                        fillRule="evenodd"
-                        opacity={isHighlighted ? 1 : 0.28}
-                        data-category={seg.meta.id}
-                        className="cursor-pointer transition-opacity duration-300"
-                        onClick={() =>
-                          setExpandedCategory((prev) =>
-                            prev === seg.meta.id ? null : seg.meta.id
-                          )
-                        }
-                      />
-                    )
-                  }
-                )}
+                  return (
+                    <circle
+                      key={seg.meta.id}
+                      cx="90"
+                      cy="90"
+                      r={radius}
+                      fill="none"
+                      stroke={seg.meta.color}
+                      strokeWidth={
+                        expandedCategory === seg.meta.id
+                          ? strokeWidth + 3
+                          : strokeWidth
+                      }
+                      strokeDasharray={`${visibleLength} ${circumference}`}
+                      strokeDashoffset={dashOffset}
+                      strokeLinecap="butt"
+                      opacity={isHighlighted ? 1 : 0.28}
+                      className="cursor-pointer transition-all duration-300"
+                      onClick={() =>
+                        setExpandedCategory((prev) =>
+                          prev === seg.meta.id ? null : seg.meta.id
+                        )
+                      }
+                    />
+                  )
+                })}
               </svg>
 
               {/* Center readout */}

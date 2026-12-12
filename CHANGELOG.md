@@ -2,9 +2,6 @@
 
 All notable changes to **Hearth** are documented in this file.
 
-## [v1.9.1] - 2026-12-12
-- Fixed Spending donut chart slice misalignment (especially on thin segments near 12 o'clock like Entertainment) by rendering exact SVG arc wedge paths instead of dashed `<circle>` strokes
-
 ## [v1.9] - 2026-12-12
 - Made Overview the homepage across initial launch, sign-in, brand navigation, and first-tab navigation order
 - Added a toggle in Overview to include or exclude the Savings bucket from the Leftover calculation (included by default, with Pre-tax retirement always excluded)
