@@ -791,6 +791,7 @@ export function App() {
             onMonthChange={setSelectedMonth}
             categoryLimits={categoryLimits}
             onUpdateLimit={handleUpdateLimit}
+            onEdit={setEditingTx}
           />
         )}
 

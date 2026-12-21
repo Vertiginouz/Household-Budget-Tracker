@@ -1,4 +1,11 @@
-import { Check, ChevronDown, Repeat, SlidersHorizontal, X } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  Pencil,
+  Repeat,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react'
 import { useState } from 'react'
 import { EXPENSE_CATEGORIES } from '../data/categories'
 import { getMemberTone, getShortName } from '../lib/firebase'
@@ -20,6 +27,7 @@ interface SpendingTabProps {
   onMonthChange: (monthKey: string) => void
   categoryLimits: CategoryLimits
   onUpdateLimit: (category: ExpenseCategory, limit: number | undefined) => void
+  onEdit: (tx: Transaction) => void
 }
 
 export function SpendingTab({
@@ -28,6 +36,7 @@ export function SpendingTab({
   onMonthChange,
   categoryLimits,
   onUpdateLimit,
+  onEdit,
 }: SpendingTabProps) {
   const [expandedCategory, setExpandedCategory] =
     useState<ExpenseCategory | null>(null)
@@ -400,42 +409,56 @@ export function SpendingTab({
                               tx.id.startsWith('recurring_')
                           )
                           return (
-                            <li
-                              key={tx.id}
-                              className="flex items-center justify-between gap-3 py-2.5 first:pt-0.5 last:pb-0.5"
-                            >
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <p className="truncate text-[0.8125rem] font-medium text-slate-800 dark:text-slate-100">
-                                    {tx.note || meta.label}
-                                  </p>
-                                  {isRecurring && (
-                                    <Repeat
-                                      className="h-3 w-3 shrink-0 text-indigo-500/80 dark:text-indigo-400/80"
-                                      aria-label="Recurring entry"
-                                    />
-                                  )}
-                                </div>
-                                <div className="mt-0.5 flex items-center gap-2 text-[0.6875rem] text-slate-500 dark:text-slate-400">
-                                  <span>{formatShortDate(tx.date)}</span>
-                                  <span
-                                    className={`rounded-full px-1.5 py-0.25 text-[0.625rem] font-semibold ${
-                                      getMemberTone(tx.loggedByEmail) ===
-                                      'primary'
-                                        ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
-                                        : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
-                                    }`}
-                                  >
-                                    {getShortName(
-                                      tx.loggedByName,
-                                      tx.loggedByEmail
+                            <li key={tx.id} className="py-1 first:pt-0 last:pb-0">
+                              <button
+                                type="button"
+                                data-testid="spending-tx-row"
+                                data-tx-id={tx.id}
+                                aria-label={`Edit ${tx.note || meta.label}`}
+                                onClick={() => onEdit(tx)}
+                                className="group flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-slate-100/80 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-slate-800/60 cursor-pointer"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="truncate text-[0.8125rem] font-medium text-slate-800 dark:text-slate-100">
+                                      {tx.note || meta.label}
+                                    </p>
+                                    {isRecurring && (
+                                      <Repeat
+                                        data-testid="spending-recurring-entry-icon"
+                                        className="h-3 w-3 shrink-0 text-indigo-500/80 dark:text-indigo-400/80"
+                                        aria-label="Recurring entry"
+                                      />
                                     )}
-                                  </span>
+                                  </div>
+                                  <div className="mt-0.5 flex items-center gap-2 text-[0.6875rem] text-slate-500 dark:text-slate-400">
+                                    <span>{formatShortDate(tx.date)}</span>
+                                    <span
+                                      data-testid="spending-member-pill"
+                                      className={`rounded-full px-1.5 py-0.25 text-[0.625rem] font-semibold ${
+                                        getMemberTone(tx.loggedByEmail) ===
+                                        'primary'
+                                          ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
+                                          : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
+                                      }`}
+                                    >
+                                      {getShortName(
+                                        tx.loggedByName,
+                                        tx.loggedByEmail
+                                      )}
+                                    </span>
+                                  </div>
                                 </div>
-                              </div>
-                              <span className="shrink-0 text-[0.8125rem] font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-                                {formatCurrency(tx.amount)}
-                              </span>
+                                <div className="flex shrink-0 items-center gap-2">
+                                  <span className="text-[0.8125rem] font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                                    {formatCurrency(tx.amount)}
+                                  </span>
+                                  <Pencil
+                                    aria-hidden="true"
+                                    className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-indigo-600 dark:text-slate-500 dark:group-hover:text-indigo-400"
+                                  />
+                                </div>
+                              </button>
                             </li>
                           )
                         })}

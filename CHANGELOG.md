@@ -2,6 +2,9 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v2.0] - 2026-12-20
+- Made individual expense entries inside expanded categories on the Spending tab clickable to open the Edit Entry modal directly
+
 ## [v1.9] - 2026-12-12
 - Made Overview the homepage across initial launch, sign-in, brand navigation, and first-tab navigation order
 - Added a toggle in Overview to include or exclude the Savings bucket from the Leftover calculation (included by default, with Pre-tax retirement always excluded)

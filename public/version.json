@@ -1,5 +1,5 @@
 {
-  "version": "1.9",
-  "releasedAt": "2026-12-12",
-  "changelog": "Make Overview the homepage (first tab) and add a toggle to include or exclude Savings from Leftover while keeping pre-tax retirement always excluded"
+  "version": "2.0",
+  "releasedAt": "2026-12-20",
+  "changelog": "Allow opening and editing individual expense entries directly from the Spending tab"
 }
