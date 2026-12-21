@@ -8,7 +8,7 @@ import {
 
 export type SavingsBreakdownCategory = SavingsCategory | 'Savings'
 
-export const DEFAULT_INCLUDE_PRETAX_RETIREMENT = true
+export const DEFAULT_INCLUDE_PRETAX_RETIREMENT = false
 
 export const CANONICAL_SAVINGS_CATEGORY_IDS: readonly SavingsCategory[] = [
   'Vacation',

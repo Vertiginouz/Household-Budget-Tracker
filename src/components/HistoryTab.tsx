@@ -1,7 +1,12 @@
 import { Pencil, Repeat, Search, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { getCategoryMeta, isExcludedFromLeftover } from '../data/categories'
-import { getMemberTone, getShortName } from '../lib/firebase'
+import {
+  getMemberPillClasses,
+  getMemberTone,
+  getShortName,
+  isFamilyEmail,
+} from '../lib/firebase'
 import type { Transaction } from '../types'
 import { formatCurrency, formatDateGroupHeader } from '../utils/format'
 
@@ -212,13 +217,14 @@ export function HistoryTab({
                                   data-member-tone={getMemberTone(
                                     tx.loggedByEmail
                                   )}
-                                  title={tx.loggedByEmail}
-                                  className={`rounded-full px-1.5 py-0.5 text-[0.625rem] font-semibold leading-none ${
-                                    getMemberTone(tx.loggedByEmail) ===
-                                    'primary'
-                                      ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
-                                      : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
-                                  }`}
+                                  title={
+                                    isFamilyEmail(tx.loggedByEmail)
+                                      ? 'Family (Shared)'
+                                      : tx.loggedByEmail
+                                  }
+                                  className={`rounded-full px-1.5 py-0.5 text-[0.625rem] font-semibold leading-none ${getMemberPillClasses(
+                                    getMemberTone(tx.loggedByEmail)
+                                  )}`}
                                 >
                                   {getShortName(
                                     tx.loggedByName,

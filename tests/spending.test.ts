@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   computeDonutSegments,
   EXPENSE_CATEGORY_IDS,
+  filterTransactionsByMember,
   normalizeCategoryLimits,
   normalizeExpenseCategory,
 } from '../src/utils/spending.ts'
@@ -182,4 +183,38 @@ test('computeDonutSegments keeps all 16 categories visible and non-overlapping u
 
   const last = layout[layout.length - 1]
   assert.ok(Math.abs(last.endLength + last.gap - circumference) < APPROX_EPSILON)
+})
+
+test('filterTransactionsByMember filters by all, individual members, and Family case-insensitively', () => {
+  const expenses = [
+    { id: '1', amount: 120, loggedByEmail: 'awong605@gmail.com' },
+    { id: '2', amount: 85, loggedByEmail: 'SOKOLOVADI93@gmail.com' },
+    { id: '3', amount: 240, loggedByEmail: 'family@hearth.local' },
+    { id: '4', amount: 60, loggedByEmail: ' FAMILY@HEARTH.LOCAL ' },
+  ]
+
+  assert.deepEqual(
+    filterTransactionsByMember(expenses, 'all').map((e) => e.id),
+    ['1', '2', '3', '4']
+  )
+  assert.deepEqual(
+    filterTransactionsByMember(expenses, 'awong605@gmail.com').map((e) => e.id),
+    ['1']
+  )
+  assert.deepEqual(
+    filterTransactionsByMember(expenses, 'sokolovadi93@gmail.com').map(
+      (e) => e.id
+    ),
+    ['2']
+  )
+  assert.deepEqual(
+    filterTransactionsByMember(expenses, 'family@hearth.local').map(
+      (e) => e.id
+    ),
+    ['3', '4']
+  )
+  assert.deepEqual(
+    filterTransactionsByMember(expenses, 'nobody@example.com'),
+    []
+  )
 })

@@ -36,7 +36,11 @@ import {
   getMonthKey,
   getTodayISO,
 } from '../utils/format'
-import type { HouseholdMember } from '../utils/members'
+import {
+  FAMILY_MEMBER_EMAIL,
+  getAttributionMembers,
+  type HouseholdMember,
+} from '../utils/members'
 import {
   formatDayOrdinal,
   isValidISODate,
@@ -92,23 +96,10 @@ export function LogTab({
     useState<SavingsCategory>('Vacation')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(getTodayISO)
-  const defaultMemberEmail = user.email.trim().toLowerCase()
-  const [memberSelection, setMemberSelection] = useState<{
-    userEmail: string
-    selectedEmail: string
-  } | null>(null)
-  const selectedMemberEmail =
-    memberSelection && memberSelection.userEmail === defaultMemberEmail
-      ? memberSelection.selectedEmail
-      : defaultMemberEmail
-  const setSelectedMemberEmail = (email: string) => {
-    const normalized = email.trim().toLowerCase()
-    setMemberSelection(
-      normalized === defaultMemberEmail
-        ? null
-        : { userEmail: defaultMemberEmail, selectedEmail: normalized }
-    )
-  }
+  const attributionMembers = getAttributionMembers(members)
+  const [selectedMemberEmail, setSelectedMemberEmail] = useState<string>(
+    FAMILY_MEMBER_EMAIL
+  )
 
   // Recurring controls
   const [isRecurring, setIsRecurring] = useState(initialRecurring)
@@ -194,8 +185,8 @@ export function LogTab({
           : savingsCategory
 
     const activeMember =
-      members.find((m) => m.email === selectedMemberEmail) ??
-      members.find((m) => m.email === user.email.trim().toLowerCase())
+      attributionMembers.find((m) => m.email === selectedMemberEmail) ??
+      attributionMembers[0]
     const authorName =
       activeMember?.displayName ||
       user.displayName ||
@@ -240,7 +231,7 @@ export function LogTab({
       setEndDate('')
       setIsRecurring(false)
       setDayCustomized(false)
-      setSelectedMemberEmail(user.email.trim().toLowerCase())
+      setSelectedMemberEmail(FAMILY_MEMBER_EMAIL)
       return
     }
 
@@ -265,7 +256,7 @@ export function LogTab({
     showToast(message)
     setAmountStr('')
     setNote('')
-    setSelectedMemberEmail(user.email.trim().toLowerCase())
+    setSelectedMemberEmail(FAMILY_MEMBER_EMAIL)
   }
 
   const activeItems =
@@ -540,7 +531,7 @@ export function LogTab({
               idPrefix="log-member"
               label={isRecurring ? 'Attributed to' : 'Logged by'}
               icon={<UserCheck className="h-3.5 w-3.5" />}
-              members={members}
+              members={attributionMembers}
               selectedEmail={selectedMemberEmail}
               onSelect={(member) => setSelectedMemberEmail(member.email)}
               compact

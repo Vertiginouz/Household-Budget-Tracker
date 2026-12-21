@@ -174,7 +174,8 @@ def main() -> None:
             assert page.locator("#nav-tab-overview").get_attribute("aria-current") == "page"
             first_mobile_tab_id = page.locator("nav[aria-label='Mobile navigation'] button").first.get_attribute("id")
             assert first_mobile_tab_id == "nav-tab-overview", f"Expected Overview first in mobile nav, got {first_mobile_tab_id}"
-            assert page.locator("#header-version-badge").inner_text().strip() == "v2.0"
+            expected_version = f"v{json.loads((ROOT / 'public' / 'version.json').read_text())['version']}"
+            assert page.locator("#header-version-badge").inner_text().strip() == expected_version
             page.locator("#nav-tab-log").click()
             page.locator("#log-amount-input").wait_for(timeout=8000)
 
@@ -257,7 +258,7 @@ def main() -> None:
             assert page.locator('#recurring-group-savings [data-testid="recurring-rule-card"]').count() == 2
             assert page.locator("#recurring-group-expense").get_by_text("Monthly · 31st").is_visible()
             assert page.locator("#recurring-group-expense").get_by_text("Next: Feb 28, 2026").is_visible()
-            assert page.locator("#recurring-group-expense").get_by_text("By Alex").is_visible()
+            assert page.locator("#recurring-group-expense").get_by_text("By Family").is_visible()
             assert page.locator("#recurring-group-income").get_by_text("Bi-Weekly (Every 2 Weeks)").is_visible()
             print("PASS: Scenario B - Manage Recurring grouped view & metadata verified")
 
@@ -621,8 +622,9 @@ def main() -> None:
             # Scenario H: Member attribution & reassignment (LogTab, HistoryTab, OverviewTab, SpendingTab, EditRecurringModal)
             page.locator("#nav-tab-log").click()
             page.locator("#log-amount-input").wait_for(timeout=5000)
-            assert page.locator('[data-testid="log-member-option"]').count() == 2
-            assert page.locator("#log-member-awong605").get_attribute("aria-pressed") == "true"
+            assert page.locator('[data-testid="log-member-option"]').count() == 3
+            assert page.locator("#log-member-family").get_attribute("aria-pressed") == "true"
+            assert page.locator("#log-member-awong605").get_attribute("aria-pressed") == "false"
             assert page.locator("#log-member-sokolovadi93").get_attribute("aria-pressed") == "false"
 
             # Log an entry on partner's behalf via LogTab member switcher
@@ -633,7 +635,7 @@ def main() -> None:
             page.locator("#log-date-input").fill("2026-05-07")
             page.locator("#log-member-sokolovadi93").click()
             assert page.locator("#log-member-sokolovadi93").get_attribute("aria-pressed") == "true"
-            assert page.locator("#log-member-awong605").get_attribute("aria-pressed") == "false"
+            assert page.locator("#log-member-family").get_attribute("aria-pressed") == "false"
             page.locator("#log-submit-btn").click()
             page.locator("#log-confirm-popup").wait_for(timeout=5000)
 
@@ -642,10 +644,10 @@ def main() -> None:
             )
             assert partner_lunch_tx["loggedByEmail"] == "sokolovadi93@gmail.com"
             assert partner_lunch_tx["loggedByName"] == "sokolovadi93"
-            # Switcher resets back to signed-in user after quick-logging
-            assert page.locator("#log-member-awong605").get_attribute("aria-pressed") == "true"
+            # Switcher resets back to Family after quick-logging
+            assert page.locator("#log-member-family").get_attribute("aria-pressed") == "true"
 
-            # Log one one-off entry dated today with default attribution (used in Overview split & Scenario I)
+            # Log one one-off entry dated today with default Family attribution (used in Overview split & Scenario I)
             page.locator("#log-type-expense").click()
             page.locator("#log-amount-input").fill("6.50")
             page.locator("#pill-dining-out").click()
@@ -660,13 +662,13 @@ def main() -> None:
             page.locator("#nav-tab-history").click()
             may7_row = page.locator(f'[data-tx-id="{expected_may7_id}"]')
             may7_pill = may7_row.locator('[data-testid="history-member-pill"]')
-            assert may7_pill.get_attribute("data-member-tone") == "primary"
-            assert may7_pill.inner_text().strip() == "Alex"
+            assert may7_pill.get_attribute("data-member-tone") == "family"
+            assert may7_pill.inner_text().strip() == "Family"
 
             may7_row.get_by_label("Edit Manual Groceries").click()
             page.locator("#edit-modal-title").wait_for(timeout=3000)
-            assert page.locator('[data-testid="edit-tx-member-option"]').count() == 2
-            assert page.locator("#edit-tx-member-awong605").get_attribute("aria-pressed") == "true"
+            assert page.locator('[data-testid="edit-tx-member-option"]').count() == 3
+            assert page.locator("#edit-tx-member-family").get_attribute("aria-pressed") == "true"
             assert page.locator("#edit-tx-member-sokolovadi93").get_attribute("aria-pressed") == "false"
             page.locator("#edit-tx-member-sokolovadi93").click()
             assert page.locator("#edit-tx-member-sokolovadi93").get_attribute("aria-pressed") == "true"
@@ -690,7 +692,7 @@ def main() -> None:
             assert page.locator(f'[data-tx-id="{orig_manual_id}"]').count() == 0
             page.get_by_label("Clear search").click()
 
-            # OverviewTab Household Split (May 2026: Alex $6.50 = 7%, sokolovadi93 $82.25 = 93%, Total $88.75)
+            # OverviewTab Household Split (May 2026: Family $6.50 = 7%, sokolovadi93 $82.25 = 93%, Total $88.75)
             page.locator("#nav-tab-overview").click()
             assert page.get_by_text("May 2026").is_visible()
             split_expenses = page.locator("#split-expenses")
@@ -710,18 +712,18 @@ def main() -> None:
             gym_orig_tx = next(
                 t for t in state["transactions"].values() if t["note"] == "Gym Membership"
             )
-            assert gym_orig_tx["loggedByEmail"] == "awong605@gmail.com"
+            assert gym_orig_tx["loggedByEmail"] == "family@hearth.local"
 
             page.locator("#nav-tab-recurring").click()
             gym_card = page.locator(f'#recurring-group-expense [data-rule-id="{gym_rule["id"]}"]')
             gym_pill = gym_card.locator('[data-testid="rule-member-pill"]')
-            assert gym_pill.get_attribute("data-member-tone") == "primary"
-            assert "By Alex" in gym_pill.inner_text()
+            assert gym_pill.get_attribute("data-member-tone") == "family"
+            assert "By Family" in gym_pill.inner_text()
 
             gym_card.locator('[data-testid="rule-edit-btn"]').click()
             page.locator("#edit-recurring-title").wait_for(timeout=3000)
-            assert page.locator('[data-testid="edit-recurring-member-option"]').count() == 2
-            assert page.locator("#edit-recurring-member-awong605").get_attribute("aria-pressed") == "true"
+            assert page.locator('[data-testid="edit-recurring-member-option"]').count() == 3
+            assert page.locator("#edit-recurring-member-family").get_attribute("aria-pressed") == "true"
             page.locator("#edit-recurring-member-sokolovadi93").click()
             assert page.locator("#edit-recurring-member-sokolovadi93").get_attribute("aria-pressed") == "true"
             page.locator("#edit-recurring-save-btn").click()
@@ -732,7 +734,7 @@ def main() -> None:
             assert gym_pill.get_attribute("data-member-tone") == "secondary"
             assert "By sokolovadi93" in gym_pill.inner_text()
 
-            # Advance today to 2026-05-10 -> new auto-logged occurrence uses sokolovadi93, prior stays Alex
+            # Advance today to 2026-05-10 -> new auto-logged occurrence uses sokolovadi93, prior stays Family
             state["today"] = "2026-05-10"
             page.reload(wait_until="domcontentloaded")
             page.locator("#overview-leftover-hero").wait_for(timeout=8000)
@@ -744,8 +746,8 @@ def main() -> None:
             assert expected_gym_may10_id in state["transactions"]
             assert state["transactions"][expected_gym_may10_id]["loggedByEmail"] == "sokolovadi93@gmail.com"
             assert state["transactions"][expected_gym_may10_id]["loggedByName"] == "sokolovadi93"
-            assert state["transactions"][gym_orig_tx["id"]]["loggedByEmail"] == "awong605@gmail.com"
-            assert state["transactions"][gym_orig_tx["id"]]["loggedByName"] == "Alex Wong"
+            assert state["transactions"][gym_orig_tx["id"]]["loggedByEmail"] == "family@hearth.local"
+            assert state["transactions"][gym_orig_tx["id"]]["loggedByName"] == "Family"
             print("PASS: Scenario H - Member attribution switcher & reassignment verified across Log, History, Overview, Spending & Recurring")
 
             # Scenario I: Dark & Light mobile layout audit (375x812) + tablet (768x1024) + desktop (1280x800)

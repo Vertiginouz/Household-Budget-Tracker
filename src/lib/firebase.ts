@@ -10,10 +10,17 @@ import {
 
 export {
   ALLOWED_EMAILS,
+  FAMILY_MEMBER,
+  FAMILY_MEMBER_EMAIL,
+  FAMILY_MEMBER_NAME,
+  getAttributionMembers,
+  getMemberOptionIdSuffix,
   getMemberPickerOptions,
+  getMemberPillClasses,
   getMemberTone,
   getShortName,
   isAllowedEmail,
+  isFamilyEmail,
   resolveHouseholdMembers,
   type HouseholdMember,
   type MemberTone,

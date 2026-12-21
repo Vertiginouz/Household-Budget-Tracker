@@ -26,8 +26,22 @@ function makeTx(overrides: Partial<Transaction>): Transaction {
   }
 }
 
-test('DEFAULT_INCLUDE_PRETAX_RETIREMENT is true by default', () => {
-  assert.equal(DEFAULT_INCLUDE_PRETAX_RETIREMENT, true)
+test('DEFAULT_INCLUDE_PRETAX_RETIREMENT is false by default', () => {
+  assert.equal(DEFAULT_INCLUDE_PRETAX_RETIREMENT, false)
+
+  const defaultResult = computeSavingsBreakdown(
+    [
+      makeTx({ id: 'house-1', amount: 400, category: 'House' }),
+      makeTx({ id: 'pretax-1', amount: 600, category: 'Pre-tax retirement' }),
+    ],
+    '2026-12'
+  )
+  assert.equal(defaultResult.totalSaved, 400)
+  assert.equal(defaultResult.preTaxTotal, 600)
+  assert.equal(
+    defaultResult.categories.some((c) => c.category === 'Pre-tax retirement'),
+    false
+  )
 })
 
 test('normalizeSavingsCategory preserves canonical categories and legacy Savings, mapping unknown values to Savings', () => {

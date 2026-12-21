@@ -1,4 +1,4 @@
-import type { CategoryLimits, ExpenseCategory } from '../types'
+import type { CategoryLimits, ExpenseCategory, Transaction } from '../types'
 
 export const EXPENSE_CATEGORY_IDS: readonly ExpenseCategory[] = [
   'Groceries',
@@ -183,4 +183,18 @@ export function computeDonutSegments<T extends { spent: number }>(
   }
 
   return result
+}
+
+export type SpendingMemberFilter = 'all' | string
+
+export function filterTransactionsByMember<
+  T extends Pick<Transaction, 'loggedByEmail'>,
+>(transactions: readonly T[], memberFilter: SpendingMemberFilter): T[] {
+  const normalized = memberFilter.trim().toLowerCase()
+  if (!normalized || normalized === 'all') {
+    return [...transactions]
+  }
+  return transactions.filter(
+    (tx) => tx.loggedByEmail.trim().toLowerCase() === normalized
+  )
 }

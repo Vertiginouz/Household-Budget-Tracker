@@ -6,7 +6,11 @@ import {
   SAVINGS_CATEGORIES,
   SAVINGS_META,
 } from '../data/categories'
-import { getMemberTone, getShortName } from '../lib/firebase'
+import {
+  getMemberPillClasses,
+  getMemberTone,
+  getShortName,
+} from '../lib/firebase'
 import type { Transaction } from '../types'
 import { formatCurrency, formatShortDate } from '../utils/format'
 import {
@@ -411,12 +415,15 @@ export function SavingsTab({
                                     <span>{formatShortDate(tx.date)}</span>
                                     <span
                                       data-testid="savings-member-pill"
-                                      className={`rounded-full px-1.5 py-0.25 text-[0.625rem] font-semibold ${
-                                        getMemberTone(tx.loggedByEmail) ===
-                                        'primary'
-                                          ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
-                                          : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
-                                      }`}
+                                      data-member-email={tx.loggedByEmail
+                                        .trim()
+                                        .toLowerCase()}
+                                      data-member-tone={getMemberTone(
+                                        tx.loggedByEmail
+                                      )}
+                                      className={`rounded-full px-1.5 py-0.25 text-[0.625rem] font-semibold ${getMemberPillClasses(
+                                        getMemberTone(tx.loggedByEmail)
+                                      )}`}
                                     >
                                       {getShortName(
                                         tx.loggedByName,

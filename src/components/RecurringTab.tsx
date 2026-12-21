@@ -9,7 +9,12 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { getCategoryMeta } from '../data/categories'
-import { getMemberTone, getShortName } from '../lib/firebase'
+import {
+  getMemberPillClasses,
+  getMemberTone,
+  getShortName,
+  isFamilyEmail,
+} from '../lib/firebase'
 import type { RecurringRule, TransactionType } from '../types'
 import { formatCurrency, formatFullDate, getTodayISO } from '../utils/format'
 import {
@@ -262,12 +267,14 @@ export function RecurringTab({
                                 .trim()
                                 .toLowerCase()}
                               data-member-tone={creatorTone}
-                              title={rule.createdByEmail}
-                              className={`rounded-full px-2 py-0.5 text-[0.625rem] font-semibold ${
-                                creatorTone === 'primary'
-                                  ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
-                                  : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
-                              }`}
+                              title={
+                                isFamilyEmail(rule.createdByEmail)
+                                  ? 'Family (Shared)'
+                                  : rule.createdByEmail
+                              }
+                              className={`rounded-full px-2 py-0.5 text-[0.625rem] font-semibold ${getMemberPillClasses(
+                                creatorTone
+                              )}`}
                             >
                               By{' '}
                               {getShortName(

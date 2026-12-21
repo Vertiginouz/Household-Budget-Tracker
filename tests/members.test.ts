@@ -3,11 +3,17 @@ import test from 'node:test'
 import type { HouseholdUser, RecurringRule, Transaction } from '../src/types.ts'
 import {
   ALLOWED_EMAILS,
+  FAMILY_MEMBER,
+  FAMILY_MEMBER_EMAIL,
+  FAMILY_MEMBER_NAME,
+  getAttributionMembers,
   getMemberOptionIdSuffix,
   getMemberPickerOptions,
+  getMemberPillClasses,
   getMemberTone,
   getShortName,
   isAllowedEmail,
+  isFamilyEmail,
   resolveHouseholdMembers,
 } from '../src/utils/members.ts'
 
@@ -164,26 +170,40 @@ test('resolveHouseholdMembers picks most recent non-empty name across transactio
   assert.equal(resolvedWithNewerTx[0].shortName, 'Lex')
 })
 
-test('getMemberPickerOptions preserves allowed members and safely appends non-standard legacy emails', () => {
+test('getAttributionMembers and getMemberPickerOptions include Family and safely append legacy emails', () => {
   const baseMembers = resolveHouseholdMembers(makeUser(), [], [])
 
+  const attribution = getAttributionMembers(baseMembers)
+  assert.equal(attribution.length, 3)
+  assert.deepEqual(attribution[0], FAMILY_MEMBER)
+  assert.equal(attribution[1].email, ALLOWED_EMAILS[0])
+  assert.equal(attribution[2].email, ALLOWED_EMAILS[1])
+
+  // Deduplicates if Family is already present
+  assert.equal(getAttributionMembers(attribution).length, 3)
+
   assert.equal(
-    getMemberPickerOptions(baseMembers, 'awong605@gmail.com', 'Alex Wong').length,
-    2
+    getMemberPickerOptions(baseMembers, 'awong605@gmail.com', 'Alex Wong')
+      .length,
+    3
   )
   assert.equal(
     getMemberPickerOptions(baseMembers, '  SOKOLOVADI93@GMAIL.COM ', '').length,
-    2
+    3
   )
-  assert.equal(getMemberPickerOptions(baseMembers, '', '').length, 2)
+  assert.equal(
+    getMemberPickerOptions(baseMembers, FAMILY_MEMBER_EMAIL, 'Family').length,
+    3
+  )
+  assert.equal(getMemberPickerOptions(baseMembers, '', '').length, 3)
 
   const withLegacy = getMemberPickerOptions(
     baseMembers,
     'Legacy.Partner@Example.com',
     'Legacy Partner'
   )
-  assert.equal(withLegacy.length, 3)
-  assert.deepEqual(withLegacy[2], {
+  assert.equal(withLegacy.length, 4)
+  assert.deepEqual(withLegacy[3], {
     email: 'legacy.partner@example.com',
     displayName: 'Legacy Partner',
     shortName: 'Legacy',
@@ -195,23 +215,42 @@ test('getMemberPickerOptions preserves allowed members and safely appends non-st
     'old.member@example.com',
     '   '
   )
-  assert.equal(withLegacyFallbackName[2].displayName, 'old.member')
-  assert.equal(withLegacyFallbackName[2].shortName, 'old.member')
+  assert.equal(withLegacyFallbackName[3].displayName, 'old.member')
+  assert.equal(withLegacyFallbackName[3].shortName, 'old.member')
 })
 
-test('member utility helpers classify emails, tones, short names, and option IDs safely', () => {
+test('member utility helpers classify emails, tones, short names, pills, and option IDs safely', () => {
   assert.equal(isAllowedEmail('awong605@gmail.com'), true)
   assert.equal(isAllowedEmail(' SOKOLOVADI93@gmail.com '), true)
+  assert.equal(isAllowedEmail(FAMILY_MEMBER_EMAIL), false)
+  assert.equal(isAllowedEmail('FAMILY@HEARTH.LOCAL'), false)
   assert.equal(isAllowedEmail('other@example.com'), false)
   assert.equal(isAllowedEmail(null), false)
 
+  assert.equal(isFamilyEmail(FAMILY_MEMBER_EMAIL), true)
+  assert.equal(isFamilyEmail('  FAMILY@HEARTH.LOCAL  '), true)
+  assert.equal(isFamilyEmail('awong605@gmail.com'), false)
+  assert.equal(isFamilyEmail(null), false)
+
+  assert.equal(getMemberTone(FAMILY_MEMBER_EMAIL), 'family')
+  assert.equal(getMemberTone('  FAMILY@hearth.local '), 'family')
   assert.equal(getMemberTone('AWONG605@gmail.com'), 'primary')
   assert.equal(getMemberTone('sokolovadi93@gmail.com'), 'secondary')
 
+  assert.match(getMemberPillClasses('family'), /amber/)
+  assert.match(getMemberPillClasses('primary'), /indigo/)
+  assert.match(getMemberPillClasses('secondary'), /teal/)
+
+  assert.equal(
+    getShortName('Shared Household', FAMILY_MEMBER_EMAIL),
+    FAMILY_MEMBER_NAME
+  )
+  assert.equal(getShortName(undefined, FAMILY_MEMBER_EMAIL), FAMILY_MEMBER_NAME)
   assert.equal(getShortName('Alex Wong', 'awong605@gmail.com'), 'Alex')
   assert.equal(getShortName('  ', 'sokolovadi93@gmail.com'), 'sokolovadi93')
   assert.equal(getShortName(undefined, undefined), 'Member')
 
+  assert.equal(getMemberOptionIdSuffix(FAMILY_MEMBER_EMAIL), 'family')
   assert.equal(getMemberOptionIdSuffix('awong605@gmail.com'), 'awong605')
   assert.equal(
     getMemberOptionIdSuffix('sokolovadi93@gmail.com'),

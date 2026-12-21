@@ -5,13 +5,23 @@ export const ALLOWED_EMAILS = [
   'sokolovadi93@gmail.com',
 ] as const
 
-export type MemberTone = 'primary' | 'secondary'
+export const FAMILY_MEMBER_EMAIL = 'family@hearth.local' as const
+export const FAMILY_MEMBER_NAME = 'Family' as const
+
+export type MemberTone = 'primary' | 'secondary' | 'family'
 
 export interface HouseholdMember {
   email: string
   displayName: string
   shortName: string
   tone: MemberTone
+}
+
+export const FAMILY_MEMBER: HouseholdMember = {
+  email: FAMILY_MEMBER_EMAIL,
+  displayName: FAMILY_MEMBER_NAME,
+  shortName: FAMILY_MEMBER_NAME,
+  tone: 'family',
 }
 
 export function isAllowedEmail(email?: string | null): boolean {
@@ -21,16 +31,34 @@ export function isAllowedEmail(email?: string | null): boolean {
   )
 }
 
+export function isFamilyEmail(email?: string | null): boolean {
+  if (!email) return false
+  return email.trim().toLowerCase() === FAMILY_MEMBER_EMAIL
+}
+
 export function getMemberTone(email: string): MemberTone {
-  return email.trim().toLowerCase() === ALLOWED_EMAILS[0]
-    ? 'primary'
-    : 'secondary'
+  const normalized = email.trim().toLowerCase()
+  if (normalized === FAMILY_MEMBER_EMAIL) return 'family'
+  return normalized === ALLOWED_EMAILS[0] ? 'primary' : 'secondary'
+}
+
+export function getMemberPillClasses(tone: MemberTone): string {
+  if (tone === 'family') {
+    return 'bg-amber-500/12 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+  }
+  if (tone === 'primary') {
+    return 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
+  }
+  return 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
 }
 
 export function getShortName(
   displayName?: string | null,
   email?: string
 ): string {
+  if (isFamilyEmail(email)) {
+    return FAMILY_MEMBER_NAME
+  }
   const trimmed = displayName?.trim()
   if (trimmed) {
     return trimmed.split(/\s+/)[0]
@@ -100,19 +128,30 @@ export function resolveHouseholdMembers(
   })
 }
 
+export function getAttributionMembers(
+  members: ReadonlyArray<HouseholdMember>
+): HouseholdMember[] {
+  const realMembers = members.filter((m) => !isFamilyEmail(m.email))
+  return [FAMILY_MEMBER, ...realMembers]
+}
+
 export function getMemberPickerOptions(
   members: ReadonlyArray<HouseholdMember>,
   currentEmail?: string | null,
   currentName?: string | null
 ): HouseholdMember[] {
+  const baseOptions = getAttributionMembers(members)
   const normalizedEmail = (currentEmail ?? '').trim().toLowerCase()
-  if (!normalizedEmail || members.some((m) => m.email === normalizedEmail)) {
-    return [...members]
+  if (
+    !normalizedEmail ||
+    baseOptions.some((m) => m.email === normalizedEmail)
+  ) {
+    return baseOptions
   }
   const trimmedName = currentName?.trim()
   const displayName = trimmedName || getShortName(undefined, normalizedEmail)
   return [
-    ...members,
+    ...baseOptions,
     {
       email: normalizedEmail,
       displayName,
@@ -124,6 +163,9 @@ export function getMemberPickerOptions(
 
 export function getMemberOptionIdSuffix(email: string): string {
   const normalized = email.trim().toLowerCase()
+  if (isFamilyEmail(normalized)) {
+    return 'family'
+  }
   if ((ALLOWED_EMAILS as readonly string[]).includes(normalized)) {
     return normalized.split('@')[0].replace(/[^a-z0-9]+/g, '-')
   }

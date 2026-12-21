@@ -12,7 +12,7 @@ import {
   SAVINGS_CATEGORIES,
   SAVINGS_META,
 } from '../data/categories'
-import { resolveHouseholdMembers } from '../utils/members'
+import { FAMILY_MEMBER_NAME, resolveHouseholdMembers } from '../utils/members'
 import type {
   HouseholdUser,
   RecurringRule,
@@ -20,7 +20,10 @@ import type {
   Transaction,
 } from '../types'
 import { formatCurrency, getMonthKey } from '../utils/format'
-import { computeOverviewLeftover } from '../utils/overview'
+import {
+  computeHouseholdSplit,
+  computeOverviewLeftover,
+} from '../utils/overview'
 import { normalizeExpenseCategory } from '../utils/spending'
 import { MonthSelector } from './MonthSelector'
 
@@ -125,62 +128,14 @@ export function OverviewTab({
   const member1Name = member1.shortName
   const member2Name = member2.shortName
 
-  const m1Income = monthTx
-    .filter(
-      (t) =>
-        t.type === 'income' &&
-        t.loggedByEmail.trim().toLowerCase() === member1Email
-    )
-    .reduce((sum, t) => sum + t.amount, 0)
-  const m2Income = monthTx
-    .filter(
-      (t) =>
-        t.type === 'income' &&
-        t.loggedByEmail.trim().toLowerCase() === member2Email
-    )
-    .reduce((sum, t) => sum + t.amount, 0)
-
-  const m1Expenses = monthTx
-    .filter(
-      (t) =>
-        t.type === 'expense' &&
-        t.loggedByEmail.trim().toLowerCase() === member1Email
-    )
-    .reduce((sum, t) => sum + t.amount, 0)
-  const m2Expenses = monthTx
-    .filter(
-      (t) =>
-        t.type === 'expense' &&
-        t.loggedByEmail.trim().toLowerCase() === member2Email
-    )
-    .reduce((sum, t) => sum + t.amount, 0)
-
-  const m1Savings = monthTx
-    .filter(
-      (t) =>
-        t.type === 'savings' &&
-        t.loggedByEmail.trim().toLowerCase() === member1Email
-    )
-    .reduce((sum, t) => sum + t.amount, 0)
-  const m2Savings = monthTx
-    .filter(
-      (t) =>
-        t.type === 'savings' &&
-        t.loggedByEmail.trim().toLowerCase() === member2Email
-    )
-    .reduce((sum, t) => sum + t.amount, 0)
-
-  const m1IncomePct =
-    totalIncome > 0 ? Math.round((m1Income / totalIncome) * 100) : 50
-  const m2IncomePct = totalIncome > 0 ? 100 - m1IncomePct : 50
-
-  const m1ExpensePct =
-    totalExpenses > 0 ? Math.round((m1Expenses / totalExpenses) * 100) : 50
-  const m2ExpensePct = totalExpenses > 0 ? 100 - m1ExpensePct : 50
-
-  const m1SavingsPct =
-    totalSavings > 0 ? Math.round((m1Savings / totalSavings) * 100) : 50
-  const m2SavingsPct = totalSavings > 0 ? 100 - m1SavingsPct : 50
+  const householdSplit = computeHouseholdSplit(
+    monthTx,
+    member1Email,
+    member2Email
+  )
+  const incomeSplit = householdSplit.income
+  const expensesSplit = householdSplit.expenses
+  const savingsSplit = householdSplit.savings
 
   // Top 3 spending categories preview for wider screens
   const topCategories = EXPENSE_CATEGORIES.map((meta) => {
@@ -694,7 +649,10 @@ export function OverviewTab({
                   Household Split
                 </h2>
               </div>
-              <div className="flex items-center gap-3 text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400">
+              <div
+                data-testid="household-split-legend"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400"
+              >
                 <span className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-indigo-500" />
                   {member1Name}
@@ -703,181 +661,128 @@ export function OverviewTab({
                   <span className="h-2 w-2 rounded-full bg-teal-400" />
                   {member2Name}
                 </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  {FAMILY_MEMBER_NAME}
+                </span>
               </div>
             </div>
 
             <div className="space-y-5">
-              {/* Income Split */}
-              <div id="split-income">
-                <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    Income Logged
-                  </span>
-                  <span className="font-medium text-slate-400 tabular-nums dark:text-slate-500">
-                    {formatCurrency(totalIncome)}
-                  </span>
-                </div>
+              {(
+                [
+                  {
+                    id: 'split-income',
+                    label: 'Income Logged',
+                    bucket: incomeSplit,
+                    amountClass: 'text-emerald-600 dark:text-emerald-400',
+                  },
+                  {
+                    id: 'split-expenses',
+                    label: 'Expenses Logged',
+                    bucket: expensesSplit,
+                    amountClass: 'text-slate-700 dark:text-slate-200',
+                  },
+                  {
+                    id: 'split-savings',
+                    label: 'Savings Logged',
+                    bucket: savingsSplit,
+                    amountClass: 'text-violet-600 dark:text-violet-400',
+                  },
+                ] as const
+              ).map((row, rowIdx) => {
+                const { bucket } = row
+                const entries = [
+                  {
+                    key: 'member1',
+                    name: member1Name,
+                    amount: bucket.member1Amount,
+                    pct: bucket.member1Pct,
+                    barClass: 'bg-indigo-500',
+                    dotClass: 'bg-indigo-500',
+                  },
+                  {
+                    key: 'member2',
+                    name: member2Name,
+                    amount: bucket.member2Amount,
+                    pct: bucket.member2Pct,
+                    barClass: 'bg-teal-400',
+                    dotClass: 'bg-teal-400',
+                  },
+                  {
+                    key: 'family',
+                    name: FAMILY_MEMBER_NAME,
+                    amount: bucket.familyAmount,
+                    pct: bucket.familyPct,
+                    barClass: 'bg-amber-500',
+                    dotClass: 'bg-amber-500',
+                  },
+                ] as const
 
-                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  {totalIncome > 0 ? (
-                    <>
-                      <div
-                        style={{ width: `${m1IncomePct}%` }}
-                        className="h-full bg-indigo-500 transition-all duration-500"
-                      />
-                      <div
-                        style={{ width: `${m2IncomePct}%` }}
-                        className="h-full bg-teal-400 transition-all duration-500"
-                      />
-                    </>
-                  ) : null}
-                </div>
-
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs tabular-nums">
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      {member1Name}:{' '}
-                    </span>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      {formatCurrency(m1Income)}
-                    </span>
-                    {totalIncome > 0 && (
-                      <span className="ml-1 text-slate-400">
-                        ({m1IncomePct}%)
-                      </span>
+                return (
+                  <div key={row.id}>
+                    {rowIdx > 0 && (
+                      <div className="mb-5 border-t border-slate-100 dark:border-slate-700/60" />
                     )}
+                    <div id={row.id}>
+                      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                          {row.label}
+                        </span>
+                        <span className="font-medium text-slate-400 tabular-nums dark:text-slate-500">
+                          {formatCurrency(bucket.total)}
+                        </span>
+                      </div>
+
+                      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        {bucket.total > 0
+                          ? entries.map((entry) =>
+                              entry.amount > 0 && entry.pct > 0 ? (
+                                <div
+                                  key={entry.key}
+                                  data-testid={`${row.id}-segment-${entry.key}`}
+                                  style={{ width: `${entry.pct}%` }}
+                                  className={`h-full transition-all duration-500 ${entry.barClass}`}
+                                />
+                              ) : null
+                            )
+                          : null}
+                      </div>
+
+                      <div className="mt-2 grid grid-cols-3 gap-1.5 text-xs tabular-nums">
+                        {entries.map((entry) => (
+                          <div
+                            key={entry.key}
+                            data-testid={`${row.id}-${entry.key}`}
+                            className="min-w-0"
+                          >
+                            <div className="flex items-center gap-1">
+                              <span
+                                className={`h-1.5 w-1.5 shrink-0 rounded-full ${entry.dotClass}`}
+                              />
+                              <span className="truncate text-[0.6875rem] font-semibold text-slate-700 dark:text-slate-200">
+                                {entry.name}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1 leading-tight">
+                              <span
+                                className={`font-semibold ${row.amountClass}`}
+                              >
+                                {formatCurrency(entry.amount)}
+                              </span>
+                              {bucket.total > 0 && (
+                                <span className="text-[0.6875rem] text-slate-400 dark:text-slate-500">
+                                  ({entry.pct}%)
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      {member2Name}:{' '}
-                    </span>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      {formatCurrency(m2Income)}
-                    </span>
-                    {totalIncome > 0 && (
-                      <span className="ml-1 text-slate-400">
-                        ({m2IncomePct}%)
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="border-t border-slate-100 dark:border-slate-700/60" />
-
-              {/* Expenses Split */}
-              <div id="split-expenses">
-                <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    Expenses Logged
-                  </span>
-                  <span className="font-medium text-slate-400 tabular-nums dark:text-slate-500">
-                    {formatCurrency(totalExpenses)}
-                  </span>
-                </div>
-
-                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  {totalExpenses > 0 ? (
-                    <>
-                      <div
-                        style={{ width: `${m1ExpensePct}%` }}
-                        className="h-full bg-indigo-500 transition-all duration-500"
-                      />
-                      <div
-                        style={{ width: `${m2ExpensePct}%` }}
-                        className="h-full bg-teal-400 transition-all duration-500"
-                      />
-                    </>
-                  ) : null}
-                </div>
-
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs tabular-nums">
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      {member1Name}:{' '}
-                    </span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      {formatCurrency(m1Expenses)}
-                    </span>
-                    {totalExpenses > 0 && (
-                      <span className="ml-1 text-slate-400">
-                        ({m1ExpensePct}%)
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      {member2Name}:{' '}
-                    </span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      {formatCurrency(m2Expenses)}
-                    </span>
-                    {totalExpenses > 0 && (
-                      <span className="ml-1 text-slate-400">
-                        ({m2ExpensePct}%)
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="border-t border-slate-100 dark:border-slate-700/60" />
-
-              {/* Savings Split */}
-              <div id="split-savings">
-                <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    Savings Logged
-                  </span>
-                  <span className="font-medium text-slate-400 tabular-nums dark:text-slate-500">
-                    {formatCurrency(totalSavings)}
-                  </span>
-                </div>
-
-                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  {totalSavings > 0 ? (
-                    <>
-                      <div
-                        style={{ width: `${m1SavingsPct}%` }}
-                        className="h-full bg-indigo-500 transition-all duration-500"
-                      />
-                      <div
-                        style={{ width: `${m2SavingsPct}%` }}
-                        className="h-full bg-teal-400 transition-all duration-500"
-                      />
-                    </>
-                  ) : null}
-                </div>
-
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs tabular-nums">
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      {member1Name}:{' '}
-                    </span>
-                    <span className="font-semibold text-violet-600 dark:text-violet-400">
-                      {formatCurrency(m1Savings)}
-                    </span>
-                    {totalSavings > 0 && (
-                      <span className="ml-1 text-slate-400">
-                        ({m1SavingsPct}%)
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      {member2Name}:{' '}
-                    </span>
-                    <span className="font-semibold text-violet-600 dark:text-violet-400">
-                      {formatCurrency(m2Savings)}
-                    </span>
-                    {totalSavings > 0 && (
-                      <span className="ml-1 text-slate-400">
-                        ({m2SavingsPct}%)
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
+                )
+              })}
             </div>
           </section>
 

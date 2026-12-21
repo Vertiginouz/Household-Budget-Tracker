@@ -8,7 +8,15 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { EXPENSE_CATEGORIES } from '../data/categories'
-import { getMemberTone, getShortName } from '../lib/firebase'
+import {
+  FAMILY_MEMBER,
+  getMemberOptionIdSuffix,
+  getMemberPillClasses,
+  getMemberTone,
+  getShortName,
+  isFamilyEmail,
+  type HouseholdMember,
+} from '../lib/firebase'
 import type { CategoryLimits, ExpenseCategory, Transaction } from '../types'
 import {
   formatCurrency,
@@ -17,12 +25,15 @@ import {
 } from '../utils/format'
 import {
   computeDonutSegments,
+  filterTransactionsByMember,
   normalizeExpenseCategory,
+  type SpendingMemberFilter,
 } from '../utils/spending'
 import { MonthSelector } from './MonthSelector'
 
 interface SpendingTabProps {
   transactions: Transaction[]
+  members?: HouseholdMember[]
   selectedMonth: string
   onMonthChange: (monthKey: string) => void
   categoryLimits: CategoryLimits
@@ -32,21 +43,53 @@ interface SpendingTabProps {
 
 export function SpendingTab({
   transactions,
+  members = [],
   selectedMonth,
   onMonthChange,
   categoryLimits,
   onUpdateLimit,
   onEdit,
 }: SpendingTabProps) {
+  const [memberFilter, setMemberFilter] = useState<SpendingMemberFilter>('all')
   const [expandedCategory, setExpandedCategory] =
     useState<ExpenseCategory | null>(null)
   const [editingLimitFor, setEditingLimitFor] =
     useState<ExpenseCategory | null>(null)
   const [limitInput, setLimitInput] = useState('')
 
-  const monthExpenses = transactions
+  const realMembers = members.filter((m) => !isFamilyEmail(m.email))
+  const filterOptions: Array<{
+    id: SpendingMemberFilter
+    label: string
+    suffix: string
+    dotClass: string | null
+  }> = [
+    { id: 'all', label: 'All', suffix: 'all', dotClass: null },
+    ...realMembers.map((m) => ({
+      id: m.email,
+      label: m.shortName,
+      suffix: getMemberOptionIdSuffix(m.email),
+      dotClass: m.tone === 'primary' ? 'bg-indigo-500' : 'bg-teal-400',
+    })),
+    {
+      id: FAMILY_MEMBER.email,
+      label: FAMILY_MEMBER.shortName,
+      suffix: 'family',
+      dotClass: 'bg-amber-500',
+    },
+  ]
+
+  const activeFilterOption =
+    filterOptions.find((opt) => opt.id === memberFilter) ?? filterOptions[0]
+
+  const allMonthExpenses = transactions
     .filter((t) => t.type === 'expense' && getMonthKey(t.date) === selectedMonth)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
+
+  const monthExpenses = filterTransactionsByMember(
+    allMonthExpenses,
+    memberFilter
+  )
 
   const totalSpending = monthExpenses.reduce((sum, t) => sum + t.amount, 0)
 
@@ -102,8 +145,49 @@ export function SpendingTab({
 
   return (
     <div className="animate-tab-enter space-y-4 md:space-y-5">
-      <div className="md:max-w-sm">
-        <MonthSelector monthKey={selectedMonth} onChange={onMonthChange} />
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="md:w-full md:max-w-sm">
+          <MonthSelector monthKey={selectedMonth} onChange={onMonthChange} />
+        </div>
+
+        {/* Member Attribution Filter */}
+        <div
+          id="spending-member-filter"
+          role="tablist"
+          aria-label="Filter spending by member"
+          className="grid rounded-2xl border border-slate-200 bg-slate-100/90 p-1 md:w-96 md:shrink-0 dark:border-slate-700/80 dark:bg-[#1E293B]"
+          style={{
+            gridTemplateColumns: `repeat(${filterOptions.length}, minmax(0, 1fr))`,
+          }}
+        >
+          {filterOptions.map((opt) => {
+            const active = memberFilter === opt.id
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                id={`spending-member-filter-${opt.suffix}`}
+                data-testid="spending-member-filter-option"
+                data-filter-value={opt.id}
+                role="tab"
+                aria-selected={active}
+                onClick={() => setMemberFilter(opt.id)}
+                className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                  active
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                {opt.dotClass && (
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${opt.dotClass}`}
+                  />
+                )}
+                <span className="truncate">{opt.label}</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12 md:gap-5">
@@ -150,6 +234,8 @@ export function SpendingTab({
                       strokeDashoffset={dashOffset}
                       strokeLinecap="butt"
                       opacity={isHighlighted ? 1 : 0.28}
+                      data-testid="spending-donut-segment"
+                      data-category={seg.meta.id}
                       className="cursor-pointer transition-all duration-300"
                       onClick={() =>
                         setExpandedCategory((prev) =>
@@ -162,7 +248,10 @@ export function SpendingTab({
               </svg>
 
               {/* Center readout */}
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+              <div
+                id="spending-donut-center"
+                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center"
+              >
                 <span className="text-[0.6875rem] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-400">
                   {expandedData ? expandedData.meta.label : 'Total Spent'}
                 </span>
@@ -186,6 +275,8 @@ export function SpendingTab({
                   <button
                     key={seg.meta.id}
                     type="button"
+                    data-testid="spending-legend-pill"
+                    data-category={seg.meta.id}
                     onClick={() =>
                       setExpandedCategory((prev) =>
                         prev === seg.meta.id ? null : seg.meta.id
@@ -208,8 +299,13 @@ export function SpendingTab({
                 ))}
               </div>
             ) : (
-              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                No expenses logged for this month yet.
+              <p
+                id="spending-empty-state"
+                className="mt-2 text-center text-sm text-slate-500 dark:text-slate-400"
+              >
+                {memberFilter !== 'all'
+                  ? `No expenses logged for ${activeFilterOption.label} this month.`
+                  : 'No expenses logged for this month yet.'}
               </p>
             )}
           </div>
@@ -435,12 +531,15 @@ export function SpendingTab({
                                     <span>{formatShortDate(tx.date)}</span>
                                     <span
                                       data-testid="spending-member-pill"
-                                      className={`rounded-full px-1.5 py-0.25 text-[0.625rem] font-semibold ${
-                                        getMemberTone(tx.loggedByEmail) ===
-                                        'primary'
-                                          ? 'bg-indigo-500/12 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
-                                          : 'bg-teal-500/12 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
-                                      }`}
+                                      data-member-email={tx.loggedByEmail
+                                        .trim()
+                                        .toLowerCase()}
+                                      data-member-tone={getMemberTone(
+                                        tx.loggedByEmail
+                                      )}
+                                      className={`rounded-full px-1.5 py-0.25 text-[0.625rem] font-semibold ${getMemberPillClasses(
+                                        getMemberTone(tx.loggedByEmail)
+                                      )}`}
                                     >
                                       {getShortName(
                                         tx.loggedByName,

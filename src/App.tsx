@@ -789,6 +789,7 @@ export function App() {
         {activeTab === 'spending' && (
           <SpendingTab
             transactions={transactions}
+            members={householdMembers}
             selectedMonth={selectedMonth}
             onMonthChange={setSelectedMonth}
             categoryLimits={categoryLimits}

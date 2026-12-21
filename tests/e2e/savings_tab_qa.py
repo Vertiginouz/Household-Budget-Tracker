@@ -322,51 +322,58 @@ def run_suite(browser, viewport: dict, label: str) -> None:
     expect(page.locator("#month-label")).to_contain_text("December 2026")
     assert_no_horizontal_overflow(page, f"{label} savings december")
 
-    # 3. Verify Savings donut chart, legend pills, and center readout
-    # Total saved in Dec = 400 + 200 (Vacation) + 800 (House) + 100 (Savings) + 500 (Pre-tax) = $2,000.00
+    # 3. Verify Savings starts with Pre-tax retirement toggle OFF by default
+    # Non-pre-tax total saved in Dec = 400 + 200 (Vacation) + 800 (House) + 100 (Savings) = $1,500.00
+    pretax_toggle = page.locator("#savings-pretax-toggle")
     donut_center = page.locator("#savings-donut-center")
+    expect(pretax_toggle).to_have_attribute("aria-checked", "false")
+    expect(page.locator("#savings-cat-pre-tax-retirement")).to_have_count(0)
     expect(donut_center).to_contain_text("Total Saved")
-    expect(donut_center).to_contain_text("$2,000.00")
-    expect(page.locator('[data-testid="savings-donut-segment"]')).to_have_count(4)
-    expect(page.locator('[data-testid="savings-legend-pill"]')).to_have_count(4)
+    expect(donut_center).to_contain_text("$1,500.00")
+    expect(page.locator('[data-testid="savings-donut-segment"]')).to_have_count(3)
+    expect(page.locator('[data-testid="savings-legend-pill"]')).to_have_count(3)
+    expect(page.locator("#savings-cat-house")).to_contain_text("53%")
+    expect(page.locator("#savings-cat-vacation")).to_contain_text("40%")
 
-    # Click Vacation legend pill -> selects Vacation in donut center and expands category
+    # Click Vacation legend pill while Pre-tax is OFF -> 600 / 1500 = 40.0%
     page.locator('[data-testid="savings-legend-pill"][data-category="Vacation"]').click()
     expect(donut_center).to_contain_text("Vacation")
     expect(donut_center).to_contain_text("$600.00")
-    expect(donut_center).to_contain_text("30.0% of total")
+    expect(donut_center).to_contain_text("40.0% of total")
     expect(page.locator("#savings-cat-vacation")).to_have_attribute("aria-expanded", "true")
 
     # Click Vacation legend pill again -> resets center readout to Total Saved
     page.locator('[data-testid="savings-legend-pill"][data-category="Vacation"]').click()
     expect(donut_center).to_contain_text("Total Saved")
-    expect(donut_center).to_contain_text("$2,000.00")
-    print(f"PASS [{label}]: Savings donut chart, legend pills, and center readout verified")
+    expect(donut_center).to_contain_text("$1,500.00")
+    print(f"PASS [{label}]: Savings defaults to Pre-tax OFF with accurate donut, legend pills, and center readout")
 
-    # 4. Toggle Include Pre-tax Retirement OFF and back ON
-    pretax_toggle = page.locator("#savings-pretax-toggle")
+    # 4. Toggle Include Pre-tax Retirement ON, back OFF, and ON again
+    # Toggle ON -> total increases from $1,500.00 to $2,000.00; House goes from 53% to 40%
+    pretax_toggle.click()
     expect(pretax_toggle).to_have_attribute("aria-checked", "true")
     expect(page.locator("#savings-cat-pre-tax-retirement")).to_be_visible()
     expect(
         page.locator('#savings-cat-pre-tax-retirement [data-testid="savings-pretax-badge"]')
     ).to_have_text("Pre-tax")
+    expect(donut_center).to_contain_text("$2,000.00")
+    expect(page.locator('[data-testid="savings-donut-segment"]')).to_have_count(4)
+    expect(page.locator('[data-testid="savings-legend-pill"]')).to_have_count(4)
+    expect(page.locator("#savings-cat-house")).to_contain_text("40%")
+    expect(page.locator("#savings-cat-vacation")).to_contain_text("30%")
 
-    # Toggle OFF -> total drops from $2,000.00 to $1,500.00; House goes from 40% to 53%
+    # Toggle back OFF -> excludes Pre-tax retirement again
     pretax_toggle.click()
     expect(pretax_toggle).to_have_attribute("aria-checked", "false")
     expect(page.locator("#savings-cat-pre-tax-retirement")).to_have_count(0)
     expect(donut_center).to_contain_text("$1,500.00")
     expect(page.locator('[data-testid="savings-donut-segment"]')).to_have_count(3)
-    expect(page.locator("#savings-cat-house")).to_contain_text("53%")
-    expect(page.locator("#savings-cat-vacation")).to_contain_text("40%")
 
-    # Toggle back ON -> restores $2,000.00 and Pre-tax retirement row
+    # Toggle ON for subsequent recurring pre-tax entry checks
     pretax_toggle.click()
     expect(pretax_toggle).to_have_attribute("aria-checked", "true")
     expect(page.locator("#savings-cat-pre-tax-retirement")).to_be_visible()
     expect(donut_center).to_contain_text("$2,000.00")
-    expect(page.locator('[data-testid="savings-donut-segment"]')).to_have_count(4)
-    expect(page.locator("#savings-cat-house")).to_contain_text("40%")
     print(f"PASS [{label}]: Pre-tax retirement toggle updates donut, total, percentages, and breakdown")
 
     # 5. Expand Vacation category -> inspect entries, Cancel/Escape, and Edit amount/note/member

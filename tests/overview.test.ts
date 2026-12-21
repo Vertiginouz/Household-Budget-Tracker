@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Transaction } from '../src/types.ts'
 import {
+  computeHouseholdSplit,
   computeOverviewLeftover,
   DEFAULT_HOME_TAB,
   DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER,
@@ -147,4 +148,71 @@ test('handles zero income and floating-point exact zero without negative zero', 
   assert.equal(Object.is(exactZero.leftover, 0), true)
   assert.equal(exactZero.isPositive, true)
   assert.equal(exactZero.leftoverRate, 0)
+})
+
+test('computeHouseholdSplit computes 3-way totals and percentages summing cleanly to 100%', () => {
+  const m1 = 'awong605@gmail.com'
+  const m2 = 'sokolovadi93@gmail.com'
+  const fam = 'family@hearth.local'
+
+  const split = computeHouseholdSplit(
+    [
+      // Income: 3000 + 2000 + 5000 = 10000 -> 30%, 20%, 50%
+      { type: 'income', amount: 3000, loggedByEmail: m1 },
+      { type: 'income', amount: 2000, loggedByEmail: m2 },
+      { type: 'income', amount: 5000, loggedByEmail: fam },
+      // Expenses: equal 3-way split 100, 100, 100 -> sums to 100% (34, 33, 33)
+      { type: 'expense', amount: 100, loggedByEmail: m1 },
+      { type: 'expense', amount: 100, loggedByEmail: m2 },
+      { type: 'expense', amount: 100, loggedByEmail: fam },
+      // Savings: Family only -> 0%, 0%, 100%
+      { type: 'savings', amount: 450, loggedByEmail: fam },
+    ],
+    m1,
+    m2
+  )
+
+  assert.equal(split.income.total, 10000)
+  assert.equal(split.income.member1Amount, 3000)
+  assert.equal(split.income.member2Amount, 2000)
+  assert.equal(split.income.familyAmount, 5000)
+  assert.equal(split.income.member1Pct, 30)
+  assert.equal(split.income.member2Pct, 20)
+  assert.equal(split.income.familyPct, 50)
+
+  assert.equal(split.expenses.total, 300)
+  assert.equal(
+    split.expenses.member1Pct +
+      split.expenses.member2Pct +
+      split.expenses.familyPct,
+    100
+  )
+  assert.ok(split.expenses.member1Pct >= 33 && split.expenses.member1Pct <= 34)
+  assert.ok(split.expenses.member2Pct >= 33 && split.expenses.member2Pct <= 34)
+  assert.ok(split.expenses.familyPct >= 33 && split.expenses.familyPct <= 34)
+
+  assert.equal(split.savings.total, 450)
+  assert.equal(split.savings.member1Pct, 0)
+  assert.equal(split.savings.member2Pct, 0)
+  assert.equal(split.savings.familyPct, 100)
+})
+
+test('computeHouseholdSplit returns 0% across all segments for empty month or zero buckets', () => {
+  const split = computeHouseholdSplit(
+    [
+      { type: 'expense', amount: 250, loggedByEmail: 'awong605@gmail.com' },
+      { type: 'expense', amount: 250, loggedByEmail: 'sokolovadi93@gmail.com' },
+    ],
+    'awong605@gmail.com',
+    'sokolovadi93@gmail.com'
+  )
+
+  assert.equal(split.income.total, 0)
+  assert.equal(split.income.member1Pct, 0)
+  assert.equal(split.income.member2Pct, 0)
+  assert.equal(split.income.familyPct, 0)
+
+  assert.equal(split.expenses.member1Pct, 50)
+  assert.equal(split.expenses.member2Pct, 50)
+  assert.equal(split.expenses.familyPct, 0)
 })

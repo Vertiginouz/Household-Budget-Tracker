@@ -2,6 +2,12 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v2.2] - 2026-12-20
+- Added **Family** as a third household attribution option (with distinct amber styling) across Quick Log, Edit Entry, Recurring rules, History, Spending, and Savings, defaulting to Family on the Log tab
+- Updated Overview's Household Split card to 3-segment proportional bars showing both household members and Family across Income, Expenses, and Savings
+- Added a member filter (`All`, member 1, member 2, `Family`) to the Spending tab that live-updates the donut chart, totals, categories, and expanded entries
+- Changed the Savings tab's **Include Pre-tax Retirement** toggle to default to **OFF**
+
 ## [v2.1] - 2026-12-20
 - Added a dedicated Savings tab with month sync, interactive donut chart, pre-tax retirement toggle, and expandable category breakdown with tap-to-edit entries
 - Made the Expenses and Savings summary cards and Monthly Buckets bars on Overview tappable shortcuts to the Spending and Savings tabs while preserving the selected month
