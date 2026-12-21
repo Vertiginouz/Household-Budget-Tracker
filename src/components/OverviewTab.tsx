@@ -1,6 +1,7 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  ChevronRight,
   Coins,
   PiggyBank,
   Users,
@@ -12,7 +13,12 @@ import {
   SAVINGS_META,
 } from '../data/categories'
 import { resolveHouseholdMembers } from '../utils/members'
-import type { HouseholdUser, RecurringRule, Transaction } from '../types'
+import type {
+  HouseholdUser,
+  RecurringRule,
+  TabId,
+  Transaction,
+} from '../types'
 import { formatCurrency, getMonthKey } from '../utils/format'
 import { computeOverviewLeftover } from '../utils/overview'
 import { normalizeExpenseCategory } from '../utils/spending'
@@ -26,6 +32,7 @@ interface OverviewTabProps {
   onMonthChange: (monthKey: string) => void
   includeSavingsInLeftover: boolean
   onIncludeSavingsInLeftoverChange: (include: boolean) => void
+  onNavigate: (tab: TabId) => void
 }
 
 export function OverviewTab({
@@ -36,6 +43,7 @@ export function OverviewTab({
   onMonthChange,
   includeSavingsInLeftover,
   onIncludeSavingsInLeftoverChange,
+  onNavigate,
 }: OverviewTabProps) {
   const monthTx = transactions.filter(
     (t) => getMonthKey(t.date) === selectedMonth
@@ -311,30 +319,48 @@ export function OverviewTab({
               </p>
             </div>
 
-            <div
+            <button
+              type="button"
               id="bucket-expenses"
-              className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/90 p-3 sm:p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+              aria-label={`View Expenses breakdown (${formatCurrency(totalExpenses)})`}
+              onClick={() => onNavigate('spending')}
+              className="group min-w-0 cursor-pointer rounded-2xl border border-slate-100 bg-slate-50/90 p-3 text-left transition-all hover:border-indigo-300/80 hover:bg-indigo-50/40 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 sm:p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10"
             >
-              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-500 dark:text-indigo-400">
-                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.4} />
+              <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-500 dark:text-indigo-400">
+                    <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.4} />
+                  </span>
+                  <span className="truncate">Expenses</span>
                 </span>
-                <span className="truncate">Expenses</span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-indigo-500 dark:text-slate-500 dark:group-hover:text-indigo-400"
+                />
               </div>
               <p className="mt-2 truncate text-base font-bold tracking-tight text-slate-900 tabular-nums sm:text-lg dark:text-slate-50">
                 {formatCurrency(totalExpenses)}
               </p>
-            </div>
+            </button>
 
-            <div
+            <button
+              type="button"
               id="bucket-savings"
-              className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/90 p-3 sm:p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45"
+              aria-label={`View Savings breakdown (${formatCurrency(totalSavings)})`}
+              onClick={() => onNavigate('savings')}
+              className="group min-w-0 cursor-pointer rounded-2xl border border-slate-100 bg-slate-50/90 p-3 text-left transition-all hover:border-violet-300/80 hover:bg-violet-50/40 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 sm:p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45 dark:hover:border-violet-500/50 dark:hover:bg-violet-500/10"
             >
-              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 dark:text-violet-400">
-                  <PiggyBank className="h-3.5 w-3.5" strokeWidth={2.2} />
+              <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-violet-500 dark:text-violet-400">
+                    <PiggyBank className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  </span>
+                  <span className="truncate">Savings</span>
                 </span>
-                <span className="truncate">Savings</span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-violet-500 dark:text-slate-500 dark:group-hover:text-violet-400"
+                />
               </div>
               {excludedSavings > 0 ? (
                 <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
@@ -361,7 +387,7 @@ export function OverviewTab({
                   Excluded from Leftover
                 </p>
               )}
-            </div>
+            </button>
 
             <div
               id="bucket-leftover"
@@ -421,11 +447,17 @@ export function OverviewTab({
               </div>
 
               {/* Expenses Bar (segmented by expense category) */}
-              <div className="flex min-w-0 flex-col items-center">
+              <button
+                type="button"
+                id="overview-bar-expenses"
+                aria-label={`View Expenses breakdown (${formatCurrency(totalExpenses)})`}
+                onClick={() => onNavigate('spending')}
+                className="group flex min-w-0 cursor-pointer flex-col items-center rounded-2xl p-1 -m-1 transition-all hover:bg-indigo-50/60 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 dark:hover:bg-indigo-500/10"
+              >
                 <span className="mb-2 max-w-full truncate text-[0.6875rem] font-semibold text-slate-700 tabular-nums sm:text-xs dark:text-slate-200">
                   {formatCurrency(totalExpenses, true)}
                 </span>
-                <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
+                <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 ring-1 ring-transparent transition-all group-hover:ring-indigo-300/80 md:h-44 dark:bg-slate-900/60 dark:group-hover:ring-indigo-500/50">
                   {totalExpenses > 0 && (
                     <div
                       id="expenses-bar-segmented"
@@ -446,13 +478,19 @@ export function OverviewTab({
                     </div>
                   )}
                 </div>
-                <span className="mt-2.5 max-w-full truncate text-[0.6875rem] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
+                <span className="mt-2.5 max-w-full truncate text-[0.6875rem] font-medium text-slate-600 transition-colors group-hover:text-indigo-600 sm:text-xs dark:text-slate-300 dark:group-hover:text-indigo-400">
                   Expenses
                 </span>
-              </div>
+              </button>
 
               {/* Savings Bar (segmented by savings category; pre-tax retirement transparent on top) */}
-              <div className="flex min-w-0 flex-col items-center">
+              <button
+                type="button"
+                id="overview-bar-savings"
+                aria-label={`View Savings breakdown (${formatCurrency(totalSavings)})`}
+                onClick={() => onNavigate('savings')}
+                className="group flex min-w-0 cursor-pointer flex-col items-center rounded-2xl p-1 -m-1 transition-all hover:bg-violet-50/60 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 dark:hover:bg-violet-500/10"
+              >
                 {excludedSavings > 0 ? (
                   <span className="mb-2 flex max-w-full flex-wrap items-baseline justify-center gap-x-1 text-center text-[0.6875rem] font-semibold tabular-nums sm:text-xs">
                     <span className="text-violet-600 dark:text-violet-400">
@@ -470,7 +508,7 @@ export function OverviewTab({
                     {formatCurrency(totalSavings, true)}
                   </span>
                 )}
-                <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 md:h-44 dark:bg-slate-900/60">
+                <div className="flex h-36 w-full max-w-[84px] items-end rounded-2xl bg-slate-100/90 p-1.5 ring-1 ring-transparent transition-all group-hover:ring-violet-300/80 md:h-44 dark:bg-slate-900/60 dark:group-hover:ring-violet-500/50">
                   {totalSavings > 0 && (
                     <div
                       id="savings-bar-segmented"
@@ -527,10 +565,10 @@ export function OverviewTab({
                     </div>
                   )}
                 </div>
-                <span className="mt-2.5 max-w-full truncate text-[0.6875rem] font-medium text-slate-600 sm:text-xs dark:text-slate-300">
+                <span className="mt-2.5 max-w-full truncate text-[0.6875rem] font-medium text-slate-600 transition-colors group-hover:text-violet-600 sm:text-xs dark:text-slate-300 dark:group-hover:text-violet-400">
                   Savings
                 </span>
-              </div>
+              </button>
 
               {/* Leftover Bar */}
               <div className="flex min-w-0 flex-col items-center">

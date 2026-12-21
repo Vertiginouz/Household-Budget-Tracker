@@ -24,6 +24,7 @@ import { HistoryTab } from './components/HistoryTab'
 import { LogTab } from './components/LogTab'
 import { OverviewTab } from './components/OverviewTab'
 import { RecurringTab } from './components/RecurringTab'
+import { SavingsTab } from './components/SavingsTab'
 import { SpendingTab } from './components/SpendingTab'
 import { UpdateBanner } from './components/UpdateBanner'
 import { WhatsNewModal } from './components/WhatsNewModal'
@@ -781,6 +782,7 @@ export function App() {
             onMonthChange={setSelectedMonth}
             includeSavingsInLeftover={includeSavingsInLeftover}
             onIncludeSavingsInLeftoverChange={setIncludeSavingsInLeftover}
+            onNavigate={handleTabChange}
           />
         )}
 
@@ -791,6 +793,15 @@ export function App() {
             onMonthChange={setSelectedMonth}
             categoryLimits={categoryLimits}
             onUpdateLimit={handleUpdateLimit}
+            onEdit={setEditingTx}
+          />
+        )}
+
+        {activeTab === 'savings' && (
+          <SavingsTab
+            transactions={transactions}
+            selectedMonth={selectedMonth}
+            onMonthChange={setSelectedMonth}
             onEdit={setEditingTx}
           />
         )}

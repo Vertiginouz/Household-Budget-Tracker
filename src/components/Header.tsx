@@ -6,6 +6,7 @@ import {
   Monitor,
   Moon,
   PieChart,
+  PiggyBank,
   PlusCircle,
   Repeat,
   Sun,
@@ -43,6 +44,7 @@ const NAV_TABS: { id: TabId; label: string; icon: typeof PlusCircle }[] = [
   { id: 'overview', label: 'Overview', icon: BarChart3 },
   { id: 'log', label: 'Log', icon: PlusCircle },
   { id: 'spending', label: 'Spending', icon: PieChart },
+  { id: 'savings', label: 'Savings', icon: PiggyBank },
   { id: 'recurring', label: 'Recurring', icon: Repeat },
   { id: 'history', label: 'History', icon: Clock },
 ]
@@ -96,7 +98,7 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-[#F8FAFC]/85 backdrop-blur-md transition-colors duration-200 dark:border-slate-800/80 dark:bg-[#090D16]/85">
-      <div className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-1.5 gap-y-2 px-3 py-2.5 sm:gap-x-2 sm:px-6 sm:py-3 lg:flex-nowrap lg:px-8">
+      <div className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-1.5 gap-y-2 px-3 py-2.5 sm:gap-x-2 sm:px-6 sm:py-3 xl:flex-nowrap lg:px-8">
         {/* Brand */}
         <div className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2.5">
           <button
@@ -158,7 +160,7 @@ export function Header({
         {/* Inline Top Navigation for Foldable / Tablet / Desktop (md+) */}
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-0.5 rounded-full border border-slate-200 bg-slate-100/90 p-1 md:order-3 md:flex md:w-full md:justify-center lg:order-2 lg:w-auto lg:gap-1 dark:border-slate-700/80 dark:bg-slate-800/90"
+          className="hidden items-center gap-0.5 rounded-full border border-slate-200 bg-slate-100/90 p-1 md:order-3 md:flex md:w-full md:justify-center xl:order-2 xl:w-auto xl:gap-1 dark:border-slate-700/80 dark:bg-slate-800/90"
         >
           {NAV_TABS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id
@@ -169,7 +171,7 @@ export function Header({
                 id={`header-tab-${id}`}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onTabChange(id)}
-                className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-all duration-200 lg:gap-1.5 lg:px-3.5 cursor-pointer ${
+                className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold transition-all duration-200 lg:gap-1.5 lg:px-3 xl:px-3 cursor-pointer ${
                   active
                     ? 'bg-white text-indigo-600 shadow-xs dark:bg-slate-700 dark:text-indigo-300'
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -185,7 +187,7 @@ export function Header({
         {/* Right Controls: Display Size + Theme Switcher + Sign Out */}
         <div
           ref={scaleMenuContainerRef}
-          className="flex shrink-0 items-center gap-1 sm:gap-2 md:order-2 lg:order-3"
+          className="flex shrink-0 items-center gap-1 sm:gap-2 md:order-2 xl:order-3"
         >
           <button
             ref={scaleTriggerRef}

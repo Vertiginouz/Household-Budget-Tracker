@@ -26,7 +26,10 @@ export function MonthSelector({ monthKey, onChange }: MonthSelectorProps) {
       </button>
 
       <div className="flex items-center gap-2">
-        <span className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+        <span
+          id="month-label"
+          className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-slate-50"
+        >
           {formatMonthLabel(monthKey)}
         </span>
         {!isCurrentMonth && (

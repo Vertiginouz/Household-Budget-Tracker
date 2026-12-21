@@ -86,4 +86,10 @@ export type ThemeMode = 'dark' | 'light' | 'system'
 
 export type UiScale = 'default' | 'comfortable' | 'large'
 
-export type TabId = 'overview' | 'log' | 'spending' | 'recurring' | 'history'
+export type TabId =
+  | 'overview'
+  | 'log'
+  | 'spending'
+  | 'savings'
+  | 'recurring'
+  | 'history'

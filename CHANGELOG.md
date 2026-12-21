@@ -2,6 +2,10 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v2.1] - 2026-12-20
+- Added a dedicated Savings tab with month sync, interactive donut chart, pre-tax retirement toggle, and expandable category breakdown with tap-to-edit entries
+- Made the Expenses and Savings summary cards and Monthly Buckets bars on Overview tappable shortcuts to the Spending and Savings tabs while preserving the selected month
+
 ## [v2.0] - 2026-12-20
 - Made individual expense entries inside expanded categories on the Spending tab clickable to open the Edit Entry modal directly
 

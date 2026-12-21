@@ -1,5 +1,5 @@
 {
-  "version": "2.0",
+  "version": "2.1",
   "releasedAt": "2026-12-20",
-  "changelog": "Allow opening and editing individual expense entries directly from the Spending tab"
+  "changelog": "Added a dedicated Savings tab with a pre-tax retirement toggle, interactive donut chart, and tap-to-edit entries, plus tappable Expenses and Savings shortcuts on Overview"
 }
