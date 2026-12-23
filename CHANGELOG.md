@@ -2,6 +2,12 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v2.3] - 2026-12-23
+- Added **Live Google Sheets Backup** powered by a single shared **Hearth Ledger** Google Sheet (with an interactive Dashboard tab, live formulas, month selector, and 3 native charts)
+- Added a header Google Sheets Backup drawer with **Sync to Sheets**, configurable automatic sync schedule (**Daily**, **Weekly**, **Bi-Weekly**, **Monthly**), and direct **Open Google Sheet** link
+- Added **one-click Restore from Sheet** with strict validation, diff preview counts, and **Merge (Recommended)** vs. **Full Replace** modes (paired with Google Sheets Version history for point-in-time recovery)
+- Added Google Apps Script (`scripts/google-apps-script/Code.gs`), scheduled GitHub Actions backup runner (`scripts/run-backup.mjs`, `.github/workflows/backup.yml`), and setup guide (`docs/GOOGLE_SHEETS_BACKUP_SETUP.md`)
+
 ## [v2.2] - 2026-12-20
 - Added **Family** as a third household attribution option (with distinct amber styling) across Quick Log, Edit Entry, Recurring rules, History, Spending, and Savings, defaulting to Family on the Log tab
 - Updated Overview's Household Split card to 3-segment proportional bars showing both household members and Family across Income, Expenses, and Savings

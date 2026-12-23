@@ -13,9 +13,11 @@ import {
   query,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AuthGate } from './components/AuthGate'
+import { BackupModal } from './components/BackupModal'
 import { BottomNav } from './components/BottomNav'
 import { EditRecurringModal } from './components/EditRecurringModal'
 import { EditTransactionModal } from './components/EditTransactionModal'
@@ -45,6 +47,7 @@ import {
   mockStore,
 } from './lib/mockStore'
 import type {
+  BackupSettings,
   CategoryLimits,
   ExpenseCategory,
   HouseholdUser,
@@ -54,6 +57,12 @@ import type {
   Transaction,
   TransactionType,
 } from './types'
+import {
+  DEFAULT_BACKUP_SETTINGS,
+  normalizeBackupSettings,
+  validateAppsScriptUrl,
+  type BackupRestorePlan,
+} from './utils/backup'
 import { getCurrentMonthKey, getTodayISO } from './utils/format'
 import { resolveHouseholdMembers } from './utils/members'
 import {
@@ -143,12 +152,16 @@ export function App() {
   const [categoryLimits, setCategoryLimits] = useState<CategoryLimits>(
     DEFAULT_CATEGORY_LIMITS
   )
+  const [backupSettings, setBackupSettings] = useState<BackupSettings>(
+    DEFAULT_BACKUP_SETTINGS
+  )
   const [txLoaded, setTxLoaded] = useState<boolean>(false)
   const [rulesLoaded, setRulesLoaded] = useState<boolean>(false)
   const [syncTick, setSyncTick] = useState<number>(0)
 
   const [editingTx, setEditingTx] = useState<Transaction | null>(null)
   const [editingRule, setEditingRule] = useState<RecurringRule | null>(null)
+  const [backupModalOpen, setBackupModalOpen] = useState<boolean>(false)
   const [openLogAsRecurring, setOpenLogAsRecurring] = useState<boolean>(false)
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -199,6 +212,8 @@ export function App() {
         setIncludeSavingsInLeftover(DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER)
         setTransactions([])
         setRecurringRules([])
+        setBackupSettings(DEFAULT_BACKUP_SETTINGS)
+        setBackupModalOpen(false)
         setTxLoaded(false)
         setRulesLoaded(false)
         syncedTxIdsRef.current.clear()
@@ -213,6 +228,8 @@ export function App() {
         setUser(null)
         setTransactions([])
         setRecurringRules([])
+        setBackupSettings(DEFAULT_BACKUP_SETTINGS)
+        setBackupModalOpen(false)
         setTxLoaded(false)
         setRulesLoaded(false)
         syncedTxIdsRef.current.clear()
@@ -242,6 +259,7 @@ export function App() {
       setTransactions(snap.transactions)
       setRecurringRules(snap.recurringRules)
       setCategoryLimits(snap.categoryLimits)
+      setBackupSettings(snap.backupSettings ?? DEFAULT_BACKUP_SETTINGS)
       setTxLoaded(true)
       setRulesLoaded(true)
     })
@@ -298,6 +316,7 @@ export function App() {
       collection(db, 'settings'),
       (snapshot) => {
         let nextLimits: CategoryLimits = DEFAULT_CATEGORY_LIMITS
+        let nextBackupSettings: BackupSettings = DEFAULT_BACKUP_SETTINGS
         const nextRules: RecurringRule[] = []
 
         for (const docSnap of snapshot.docs) {
@@ -308,6 +327,11 @@ export function App() {
                 data.limits as Record<string, unknown>
               )
             }
+            continue
+          }
+
+          if (docSnap.id === 'backup') {
+            nextBackupSettings = normalizeBackupSettings(data)
             continue
           }
 
@@ -368,6 +392,7 @@ export function App() {
 
         nextRules.sort((a, b) => b.createdAt - a.createdAt)
         setCategoryLimits(nextLimits)
+        setBackupSettings(nextBackupSettings)
         setRecurringRules(nextRules)
         setRulesLoaded(true)
       }
@@ -668,6 +693,99 @@ export function App() {
     void setDoc(doc(db, 'settings', 'budgets'), { limits: next }, { merge: true })
   }
 
+  const handleSaveBackupSettings = async (patch: Partial<BackupSettings>) => {
+    const merged = normalizeBackupSettings({
+      ...backupSettings,
+      ...patch,
+    })
+    setBackupSettings(merged)
+    if (mockActive) {
+      await mockStore.updateBackupSettings(merged)
+      return
+    }
+    if (!db) return
+    await setDoc(doc(db, 'settings', 'backup'), merged, { merge: true })
+  }
+
+  const handleApplyBackupRestore = async (plan: BackupRestorePlan) => {
+    syncedTxIdsRef.current.clear()
+    syncedRuleDatesRef.current.clear()
+
+    if (mockActive) {
+      await mockStore.applyBackupRestore(plan)
+      return
+    }
+    if (!db) return
+
+    const firestore = db
+    const {
+      transactionsToUpsert,
+      transactionIdsToDelete,
+      recurringRulesToUpsert,
+      recurringRuleIdsToDelete,
+      nextCategoryLimits,
+      shouldUpdateCategoryLimits,
+    } = plan.operations
+
+    const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = []
+
+    for (const txId of transactionIdsToDelete) {
+      ops.push((batch) => {
+        batch.delete(doc(firestore, 'transactions', txId))
+      })
+    }
+
+    for (const tx of transactionsToUpsert) {
+      const { id, ...rest } = tx
+      ops.push((batch) => {
+        batch.set(
+          doc(firestore, 'transactions', id),
+          toFirestoreTransactionPayload(rest)
+        )
+      })
+    }
+
+    for (const ruleId of recurringRuleIdsToDelete) {
+      ops.push((batch) => {
+        batch.delete(
+          doc(firestore, 'settings', `${RECURRING_RULE_DOC_PREFIX}${ruleId}`)
+        )
+      })
+    }
+
+    for (const rule of recurringRulesToUpsert) {
+      ops.push((batch) => {
+        batch.set(
+          doc(firestore, 'settings', `${RECURRING_RULE_DOC_PREFIX}${rule.id}`),
+          toFirestoreRulePayload(rule)
+        )
+      })
+    }
+
+    if (shouldUpdateCategoryLimits) {
+      ops.push((batch) => {
+        batch.set(doc(firestore, 'settings', 'budgets'), {
+          limits: nextCategoryLimits,
+        })
+      })
+    }
+
+    const BATCH_LIMIT = 400
+    for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(firestore)
+      const slice = ops.slice(i, i + BATCH_LIMIT)
+      for (const apply of slice) {
+        apply(batch)
+      }
+      await batch.commit()
+    }
+  }
+
+  const backupConnected = useMemo(() => {
+    const check = validateAppsScriptUrl(backupSettings.webhookUrl ?? '')
+    return check.valid && Boolean(backupSettings.webhookSecret?.trim())
+  }, [backupSettings.webhookUrl, backupSettings.webhookSecret])
+
   const handleTabChange = (tab: TabId) => {
     setOpenLogAsRecurring(false)
     setActiveTab(tab)
@@ -677,6 +795,7 @@ export function App() {
   const handleSignOut = () => {
     setActiveTab(DEFAULT_HOME_TAB)
     setIncludeSavingsInLeftover(DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER)
+    setBackupModalOpen(false)
     if (!auth) return
     void signOut(auth)
   }
@@ -755,6 +874,8 @@ export function App() {
         isOnline={isOnline}
         appVersion={appUpdate.currentVersion}
         hasUpdate={appUpdate.updateAvailable}
+        backupConnected={backupConnected}
+        onOpenBackup={() => setBackupModalOpen(true)}
         onOpenWhatsNew={appUpdate.openWhatsNew}
         onSignOut={handleSignOut}
       />
@@ -861,6 +982,19 @@ export function App() {
           members={householdMembers}
           onSave={handleUpdateRecurringRule}
           onClose={() => setEditingRule(null)}
+        />
+      )}
+
+      {backupModalOpen && (
+        <BackupModal
+          transactions={transactions}
+          recurringRules={recurringRules}
+          categoryLimits={categoryLimits}
+          backupSettings={backupSettings}
+          appVersion={appUpdate.currentVersion}
+          onSaveSettings={handleSaveBackupSettings}
+          onApplyRestore={handleApplyBackupRestore}
+          onClose={() => setBackupModalOpen(false)}
         />
       )}
     </div>

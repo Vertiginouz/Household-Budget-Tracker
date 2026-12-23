@@ -93,3 +93,32 @@ export type TabId =
   | 'savings'
   | 'recurring'
   | 'history'
+
+export type BackupFrequency = 'daily' | 'weekly' | 'biweekly' | 'monthly'
+
+export interface BackupSyncCounts {
+  transactions: number
+  recurringRules: number
+  categoryLimits: number
+}
+
+export interface BackupSettings {
+  frequency: BackupFrequency
+  webhookUrl?: string | null
+  webhookSecret?: string | null
+  sheetUrl?: string | null
+  lastSyncAt?: string | null
+  lastSyncSource?: 'manual' | 'scheduled' | null
+  lastSyncStatus?: 'success' | 'error' | null
+  lastSyncError?: string | null
+  lastSyncCounts?: BackupSyncCounts | null
+}
+
+export interface HearthBackupPayload {
+  schemaVersion: 1
+  appVersion: string
+  syncedAt: string
+  transactions: Transaction[]
+  recurringRules: RecurringRule[]
+  categoryLimits: CategoryLimits
+}

@@ -1,16 +1,22 @@
 import { DEFAULT_CATEGORY_LIMITS } from '../data/categories'
 import type {
+  BackupSettings,
   CategoryLimits,
   HouseholdUser,
   RecurringRule,
   Transaction,
 } from '../types'
+import {
+  DEFAULT_BACKUP_SETTINGS,
+  type BackupRestorePlan,
+} from '../utils/backup'
 import { isFirebaseConfigured } from './firebase'
 
 export interface MockStoreSnapshot {
   transactions: Transaction[]
   recurringRules: RecurringRule[]
   categoryLimits: CategoryLimits
+  backupSettings?: BackupSettings
 }
 
 interface HearthMockWindow {
@@ -49,6 +55,7 @@ class InMemoryMockStore {
   private transactions = new Map<string, Transaction>()
   private recurringRules = new Map<string, RecurringRule>()
   private categoryLimits: CategoryLimits = { ...DEFAULT_CATEGORY_LIMITS }
+  private backupSettings: BackupSettings = { ...DEFAULT_BACKUP_SETTINGS }
   private listeners = new Set<Listener>()
   private channel: BroadcastChannel | null = null
   private localCounter = 0
@@ -88,6 +95,7 @@ class InMemoryMockStore {
       transactions,
       recurringRules,
       categoryLimits: { ...this.categoryLimits },
+      backupSettings: { ...this.backupSettings },
     }
   }
 
@@ -103,6 +111,9 @@ class InMemoryMockStore {
     this.categoryLimits = raw.categoryLimits
       ? { ...raw.categoryLimits }
       : { ...DEFAULT_CATEGORY_LIMITS }
+    if (raw.backupSettings !== undefined) {
+      this.backupSettings = { ...raw.backupSettings }
+    }
   }
 
   private emit(broadcast = true) {
@@ -257,6 +268,61 @@ class InMemoryMockStore {
       if (next) this.applyRawState(next)
     } else {
       this.categoryLimits = { ...limits }
+    }
+    this.emit()
+  }
+
+  async updateBackupSettings(settings: BackupSettings): Promise<void> {
+    const bridge = this.getBridge()
+    if (bridge) {
+      const next = (await bridge('setBackupSettings', settings)) as
+        | Partial<MockStoreSnapshot>
+        | undefined
+      if (next) {
+        this.applyRawState(next)
+      } else {
+        this.backupSettings = { ...settings }
+      }
+    } else {
+      this.backupSettings = { ...settings }
+    }
+    this.emit()
+  }
+
+  async applyBackupRestore(plan: BackupRestorePlan): Promise<void> {
+    const {
+      transactionsToUpsert,
+      transactionIdsToDelete,
+      recurringRulesToUpsert,
+      recurringRuleIdsToDelete,
+      nextCategoryLimits,
+      shouldUpdateCategoryLimits,
+    } = plan.operations
+    const bridge = this.getBridge()
+    if (bridge) {
+      const next = (await bridge(
+        'applyBackupRestore',
+        plan.operations
+      )) as Partial<MockStoreSnapshot> | undefined
+      if (next) {
+        this.applyRawState(next)
+      }
+    } else {
+      for (const id of transactionIdsToDelete) {
+        this.transactions.delete(id)
+      }
+      for (const tx of transactionsToUpsert) {
+        this.transactions.set(tx.id, tx)
+      }
+      for (const id of recurringRuleIdsToDelete) {
+        this.recurringRules.delete(id)
+      }
+      for (const rule of recurringRulesToUpsert) {
+        this.recurringRules.set(rule.id, rule)
+      }
+      if (shouldUpdateCategoryLimits) {
+        this.categoryLimits = { ...nextCategoryLimits }
+      }
     }
     this.emit()
   }

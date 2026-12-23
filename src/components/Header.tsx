@@ -2,6 +2,7 @@ import {
   BarChart3,
   Check,
   Clock,
+  FileSpreadsheet,
   LogOut,
   Monitor,
   Moon,
@@ -30,6 +31,8 @@ interface HeaderProps {
   isOnline: boolean
   appVersion: string
   hasUpdate: boolean
+  backupConnected?: boolean
+  onOpenBackup: () => void
   onOpenWhatsNew: () => void
   onSignOut: () => void
 }
@@ -60,6 +63,8 @@ export function Header({
   isOnline,
   appVersion,
   hasUpdate,
+  backupConnected = false,
+  onOpenBackup,
   onOpenWhatsNew,
   onSignOut,
 }: HeaderProps) {
@@ -184,11 +189,36 @@ export function Header({
           })}
         </nav>
 
-        {/* Right Controls: Display Size + Theme Switcher + Sign Out */}
+        {/* Right Controls: Backup + Display Size + Theme Switcher + Sign Out */}
         <div
           ref={scaleMenuContainerRef}
           className="flex shrink-0 items-center gap-1 sm:gap-2 md:order-2 xl:order-3"
         >
+          <button
+            type="button"
+            id="header-backup-btn"
+            aria-label="Google Sheets backup"
+            title={
+              backupConnected
+                ? 'Google Sheets backup (connected)'
+                : 'Google Sheets backup'
+            }
+            onClick={onOpenBackup}
+            className={`relative flex h-7 w-7 items-center justify-center rounded-full border transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-1.5 before:content-[''] sm:h-8 sm:w-8 sm:before:hidden cursor-pointer ${
+              backupConnected
+                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-600 hover:border-emerald-500/60 hover:bg-emerald-500/15 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-emerald-300'
+                : 'border-slate-200 bg-slate-100/90 text-slate-600 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-300 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300'
+            }`}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" strokeWidth={2} />
+            {backupConnected && (
+              <span
+                aria-hidden="true"
+                className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-1 ring-white dark:bg-emerald-400 dark:ring-slate-900"
+              />
+            )}
+          </button>
+
           <button
             ref={scaleTriggerRef}
             type="button"
@@ -229,14 +259,14 @@ export function Header({
                   aria-label={`${label} theme`}
                   title={`${label} mode`}
                   onClick={() => onThemeChange(id)}
-                  className={`flex items-center gap-1 rounded-full px-1 py-1 text-[0.6875rem] font-medium transition-all duration-200 sm:px-2 sm:py-1.5 xl:px-2.5 cursor-pointer ${
+                  className={`flex items-center gap-1 rounded-full px-1 py-1 text-[0.6875rem] font-medium transition-all duration-200 sm:px-2 sm:py-1.5 2xl:px-2.5 cursor-pointer ${
                     active
                       ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-slate-50'
                       : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" strokeWidth={2} />
-                  <span className="hidden xl:inline">{label}</span>
+                  <span className="hidden 2xl:inline">{label}</span>
                 </button>
               )
             })}

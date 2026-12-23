@@ -1,5 +1,5 @@
 {
-  "version": "2.2",
-  "releasedAt": "2026-12-20",
-  "changelog": "Added Family as a third attribution option (default on Log) with 3-way Household Split bars on Overview, added a member filter to Spending, and defaulted the Savings pre-tax retirement toggle to off"
+  "version": "2.3",
+  "releasedAt": "2026-12-23",
+  "changelog": "Added live Google Sheets backup with a Hearth-style Dashboard, manual Sync to Sheets, configurable automatic sync schedule, and one-click Restore from Sheets"
 }
