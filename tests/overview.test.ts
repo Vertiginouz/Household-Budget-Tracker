@@ -3,10 +3,17 @@ import test from 'node:test'
 import type { Transaction } from '../src/types.ts'
 import {
   computeHouseholdSplit,
+  computeOverviewExpenseCategories,
   computeOverviewLeftover,
   DEFAULT_HOME_TAB,
   DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER,
+  formatHousingSimInputValue,
+  HOUSING_SIM_STORAGE_KEY,
+  type HousingSimStorageLike,
   isExcludedFromLeftover,
+  parseHousingSimAmount,
+  readStoredHousingSimAmount,
+  writeStoredHousingSimAmount,
 } from '../src/utils/overview.ts'
 
 function makeTx(
@@ -215,4 +222,305 @@ test('computeHouseholdSplit returns 0% across all segments for empty month or ze
   assert.equal(split.expenses.member1Pct, 50)
   assert.equal(split.expenses.member2Pct, 50)
   assert.equal(split.expenses.familyPct, 0)
+})
+
+function makeMemoryStorage(
+  initial: Record<string, string> = {}
+): HousingSimStorageLike & { data: Record<string, string> } {
+  const data: Record<string, string> = { ...initial }
+  return {
+    data,
+    getItem(key) {
+      return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null
+    },
+    setItem(key, value) {
+      data[key] = value
+    },
+  }
+}
+
+test('parseHousingSimAmount and formatHousingSimInputValue validate non-negative currency inputs', () => {
+  assert.equal(Object.is(parseHousingSimAmount('0'), 0), true)
+  assert.equal(Object.is(parseHousingSimAmount('0.0'), 0), true)
+  assert.equal(Object.is(parseHousingSimAmount('0.00'), 0), true)
+  assert.equal(parseHousingSimAmount('3250'), 3250)
+  assert.equal(parseHousingSimAmount('3250.5'), 3250.5)
+  assert.equal(parseHousingSimAmount('3250.50'), 3250.5)
+  assert.equal(parseHousingSimAmount('$3,250.75'), 3250.75)
+  assert.equal(parseHousingSimAmount('$ 1,200'), 1200)
+  assert.equal(parseHousingSimAmount('.5'), 0.5)
+  assert.equal(parseHousingSimAmount(' .25 '), 0.25)
+
+  for (const invalid of [
+    '',
+    '   ',
+    '$',
+    '.',
+    '3250.',
+    '-100',
+    '+100',
+    '12.345',
+    '1e4',
+    'abc',
+    'NaN',
+    'Infinity',
+    '12,34',
+    '1234,567',
+  ]) {
+    assert.equal(
+      parseHousingSimAmount(invalid),
+      null,
+      `expected "${invalid}" to be rejected`
+    )
+  }
+
+  assert.equal(formatHousingSimInputValue(0), '0')
+  assert.equal(formatHousingSimInputValue(-5), '0')
+  assert.equal(formatHousingSimInputValue(Number.NaN), '0')
+  assert.equal(formatHousingSimInputValue(2400), '2400')
+  assert.equal(formatHousingSimInputValue(2400.5), '2400.50')
+  assert.equal(formatHousingSimInputValue(2400.556), '2400.56')
+})
+
+test('readStoredHousingSimAmount and writeStoredHousingSimAmount persist only valid values and survive errors', () => {
+  const storage = makeMemoryStorage()
+  assert.equal(readStoredHousingSimAmount(storage), '')
+
+  writeStoredHousingSimAmount(storage, '$3,450.5')
+  assert.equal(storage.data[HOUSING_SIM_STORAGE_KEY], '3450.50')
+  assert.equal(readStoredHousingSimAmount(storage), '3450.50')
+
+  // Empty or invalid inputs must not overwrite the last valid estimate
+  writeStoredHousingSimAmount(storage, '')
+  writeStoredHousingSimAmount(storage, 'abc')
+  writeStoredHousingSimAmount(storage, '-200')
+  assert.equal(storage.data[HOUSING_SIM_STORAGE_KEY], '3450.50')
+
+  // Zero is a valid stored simulation amount
+  writeStoredHousingSimAmount(storage, '0')
+  assert.equal(storage.data[HOUSING_SIM_STORAGE_KEY], '0')
+  assert.equal(readStoredHousingSimAmount(storage), '0')
+
+  const badStorage = makeMemoryStorage({ [HOUSING_SIM_STORAGE_KEY]: 'not-num' })
+  assert.equal(readStoredHousingSimAmount(badStorage), '')
+
+  const throwingStorage: HousingSimStorageLike = {
+    getItem() {
+      throw new Error('storage blocked')
+    },
+    setItem() {
+      throw new Error('quota exceeded')
+    },
+  }
+  assert.equal(readStoredHousingSimAmount(throwingStorage), '')
+  assert.doesNotThrow(() => writeStoredHousingSimAmount(throwingStorage, '3000'))
+  assert.equal(readStoredHousingSimAmount(null), '')
+  assert.doesNotThrow(() => writeStoredHousingSimAmount(undefined, '3000'))
+})
+
+test('computeOverviewLeftover keeps actual values identically when housingBillsOverride is inactive or invalid', () => {
+  const txs = [
+    makeTx({ type: 'income', amount: 7000, category: 'Paycheck' }),
+    makeTx({ type: 'expense', amount: 2400, category: 'Housing/Bills' }),
+    makeTx({ type: 'expense', amount: 900, category: 'Groceries' }),
+    makeTx({ type: 'savings', amount: 1000, category: 'House' }),
+    makeTx({ type: 'savings', amount: 700, category: 'Pre-tax retirement' }),
+  ]
+
+  for (const override of [undefined, null, Number.NaN, Number.POSITIVE_INFINITY, -100]) {
+    const summary = computeOverviewLeftover(txs, true, {
+      housingBillsOverride: override,
+    })
+    assert.equal(summary.isHousingSimulated, false)
+    assert.equal(summary.actualHousingBills, 2400)
+    assert.equal(summary.effectiveHousingBills, 2400)
+    assert.equal(summary.housingDelta, 0)
+    assert.equal(summary.leftoverDelta, 0)
+    assert.equal(summary.actualExpenses, 3300)
+    assert.equal(summary.totalExpenses, 3300)
+    assert.equal(summary.actualLeftover, 2700)
+    assert.equal(summary.leftover, 2700)
+    assert.equal(summary.actualLeftoverRate, 39)
+    assert.equal(summary.leftoverRate, 39)
+    assert.equal(summary.actualIsPositive, true)
+    assert.equal(summary.isPositive, true)
+  }
+})
+
+test('computeOverviewLeftover handles increasing Housing/Bills into a deficit and composing with savings toggle', () => {
+  const txs = [
+    makeTx({ type: 'income', amount: 7000, category: 'Paycheck' }),
+    makeTx({ type: 'expense', amount: 2000, category: 'Housing/Bills' }),
+    makeTx({ type: 'expense', amount: 400, category: 'Housing/Bills' }),
+    makeTx({ type: 'expense', amount: 900, category: 'Groceries' }),
+    makeTx({ type: 'expense', amount: 500, category: 'Dining Out' }),
+    makeTx({ type: 'savings', amount: 600, category: 'House' }),
+    makeTx({ type: 'savings', amount: 400, category: 'Vacation' }),
+    makeTx({ type: 'savings', amount: 700, category: 'Pre-tax retirement' }),
+  ]
+
+  const withSavings = computeOverviewLeftover(txs, true, {
+    housingBillsOverride: 5000,
+  })
+  assert.equal(withSavings.isHousingSimulated, true)
+  assert.equal(withSavings.actualHousingBills, 2400)
+  assert.equal(withSavings.effectiveHousingBills, 5000)
+  assert.equal(withSavings.housingDelta, 2600)
+  assert.equal(withSavings.actualExpenses, 3800)
+  assert.equal(withSavings.totalExpenses, 6400)
+  assert.equal(withSavings.preTaxSavings, 700)
+  assert.equal(withSavings.savingsDeductedFromLeftover, 1000)
+  assert.equal(withSavings.actualLeftover, 2200)
+  assert.equal(withSavings.actualLeftoverRate, 31)
+  assert.equal(withSavings.actualIsPositive, true)
+  assert.equal(withSavings.leftover, -400)
+  assert.equal(withSavings.leftoverRate, -6)
+  assert.equal(withSavings.isPositive, false)
+  assert.equal(withSavings.leftoverDelta, -2600)
+
+  const withoutSavings = computeOverviewLeftover(txs, false, {
+    housingBillsOverride: 5000,
+  })
+  assert.equal(withoutSavings.isHousingSimulated, true)
+  assert.equal(withoutSavings.totalExpenses, 6400)
+  assert.equal(withoutSavings.savingsDeductedFromLeftover, 0)
+  assert.equal(withoutSavings.preTaxSavings, 700)
+  assert.equal(withoutSavings.actualLeftover, 3200)
+  assert.equal(withoutSavings.actualLeftoverRate, 46)
+  assert.equal(withoutSavings.leftover, 600)
+  assert.equal(withoutSavings.leftoverRate, 9)
+  assert.equal(withoutSavings.isPositive, true)
+  assert.equal(withoutSavings.leftoverDelta, -2600)
+})
+
+test('computeOverviewLeftover handles decreasing Housing/Bills, $0 override, and $0-actual injection', () => {
+  // Deficit flipped positive by lowering Housing/Bills
+  const deficitTxs = [
+    makeTx({ type: 'income', amount: 4000, category: 'Paycheck' }),
+    makeTx({ type: 'expense', amount: 3500, category: 'Housing/Bills' }),
+    makeTx({ type: 'expense', amount: 800, category: 'Groceries' }),
+  ]
+  const lowered = computeOverviewLeftover(deficitTxs, true, {
+    housingBillsOverride: 2500,
+  })
+  assert.equal(lowered.actualLeftover, -300)
+  assert.equal(lowered.actualIsPositive, false)
+  assert.equal(lowered.leftover, 700)
+  assert.equal(lowered.isPositive, true)
+  assert.equal(lowered.housingDelta, -1000)
+  assert.equal(lowered.leftoverDelta, 1000)
+
+  // $0 override removes Housing/Bills cleanly even when it is the only expense
+  const housingOnly = [
+    makeTx({ type: 'income', amount: 3000, category: 'Paycheck' }),
+    makeTx({ type: 'expense', amount: 2200, category: 'Housing/Bills' }),
+  ]
+  const zeroed = computeOverviewLeftover(housingOnly, true, {
+    housingBillsOverride: 0,
+  })
+  assert.equal(zeroed.isHousingSimulated, true)
+  assert.equal(Object.is(zeroed.effectiveHousingBills, 0), true)
+  assert.equal(Object.is(zeroed.totalExpenses, 0), true)
+  assert.equal(zeroed.leftover, 3000)
+  assert.equal(zeroed.housingDelta, -2200)
+  assert.equal(zeroed.leftoverDelta, 2200)
+
+  // Month with zero actual Housing/Bills injects simulated Housing/Bills
+  const noHousingTxs = [
+    makeTx({ type: 'income', amount: 5000, category: 'Paycheck' }),
+    makeTx({ type: 'expense', amount: 1200, category: 'Groceries' }),
+    makeTx({ type: 'expense', amount: 400, category: 'Dining Out' }),
+    makeTx({ type: 'savings', amount: 500, category: 'House' }),
+  ]
+  const injected = computeOverviewLeftover(noHousingTxs, true, {
+    housingBillsOverride: 4800,
+  })
+  assert.equal(injected.actualHousingBills, 0)
+  assert.equal(injected.effectiveHousingBills, 4800)
+  assert.equal(injected.actualExpenses, 1600)
+  assert.equal(injected.totalExpenses, 6400)
+  assert.equal(injected.actualLeftover, 2900)
+  assert.equal(injected.leftover, -1900)
+  assert.equal(injected.housingDelta, 4800)
+  assert.equal(injected.leftoverDelta, -4800)
+})
+
+test('computeOverviewLeftover normalizes floating-point zero and equal override without negative zero', () => {
+  const floatTxs = [
+    makeTx({ type: 'income', amount: 0.3, category: 'Paycheck' }),
+    makeTx({ type: 'expense', amount: 0.1, category: 'Housing/Bills' }),
+    makeTx({ type: 'expense', amount: 0.2, category: 'Groceries' }),
+  ]
+  const exactMatch = computeOverviewLeftover(floatTxs, true, {
+    housingBillsOverride: 0.1,
+  })
+  assert.equal(exactMatch.isHousingSimulated, true)
+  assert.equal(Object.is(exactMatch.leftover, 0), true)
+  assert.equal(Object.is(exactMatch.actualLeftover, 0), true)
+  assert.equal(Object.is(exactMatch.housingDelta, 0), true)
+  assert.equal(Object.is(exactMatch.leftoverDelta, 0), true)
+  assert.equal(Object.is(exactMatch.leftoverRate, 0), true)
+
+  const zeroOverride = computeOverviewLeftover(floatTxs, true, {
+    housingBillsOverride: -0,
+  })
+  assert.equal(zeroOverride.isHousingSimulated, true)
+  assert.equal(Object.is(zeroOverride.effectiveHousingBills, 0), true)
+})
+
+test('computeOverviewExpenseCategories re-ranks, removes at $0, and injects Housing/Bills when absent', () => {
+  const txs = [
+    makeTx({ type: 'expense', amount: 600, category: 'Housing/Bills' }),
+    makeTx({ type: 'expense', amount: 900, category: 'Groceries' }),
+    makeTx({ type: 'expense', amount: 500, category: 'Dining Out' }),
+  ]
+
+  // Baseline: Groceries (45%), Housing/Bills (30%), Dining Out (25%)
+  const baseline = computeOverviewExpenseCategories(txs)
+  assert.deepEqual(
+    baseline.map((c) => c.category),
+    ['Groceries', 'Housing/Bills', 'Dining Out']
+  )
+  assert.equal(baseline[0].pct, 45)
+  assert.equal(baseline[1].isSimulated, false)
+
+  // Raised Housing/Bills jumps to #1 with updated percentages
+  const raised = computeOverviewExpenseCategories(txs, {
+    housingBillsOverride: 3600,
+  })
+  assert.deepEqual(
+    raised.map((c) => c.category),
+    ['Housing/Bills', 'Groceries', 'Dining Out']
+  )
+  assert.equal(raised[0].amount, 3600)
+  assert.equal(raised[0].pct, 72)
+  assert.equal(raised[0].isSimulated, true)
+  assert.equal(raised[1].pct, 18)
+  assert.equal(raised[1].isSimulated, false)
+
+  // $0 override removes Housing/Bills from segments
+  const removed = computeOverviewExpenseCategories(txs, {
+    housingBillsOverride: 0,
+  })
+  assert.deepEqual(
+    removed.map((c) => c.category),
+    ['Groceries', 'Dining Out']
+  )
+  assert.equal(removed[0].amount, 900)
+  assert.equal(Math.round(removed[0].pct), 64)
+
+  // Month with no Housing/Bills transactions injects Housing/Bills when override > 0
+  const noHousing = [
+    makeTx({ type: 'expense', amount: 1200, category: 'Groceries' }),
+    makeTx({ type: 'expense', amount: 400, category: 'Dining Out' }),
+  ]
+  const injected = computeOverviewExpenseCategories(noHousing, {
+    housingBillsOverride: 2400,
+  })
+  assert.deepEqual(
+    injected.map((c) => c.category),
+    ['Housing/Bills', 'Groceries', 'Dining Out']
+  )
+  assert.equal(injected[0].isSimulated, true)
+  assert.equal(injected[0].pct, 60)
 })

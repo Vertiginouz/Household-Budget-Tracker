@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   ChevronRight,
   Coins,
+  Home,
   PiggyBank,
   Users,
 } from 'lucide-react'
@@ -14,6 +15,7 @@ import {
 } from '../data/categories'
 import { FAMILY_MEMBER_NAME, resolveHouseholdMembers } from '../utils/members'
 import type {
+  ExpenseCategory,
   HouseholdUser,
   RecurringRule,
   TabId,
@@ -22,10 +24,20 @@ import type {
 import { formatCurrency, getMonthKey } from '../utils/format'
 import {
   computeHouseholdSplit,
+  computeOverviewExpenseCategories,
   computeOverviewLeftover,
+  formatHousingSimInputValue,
+  parseHousingSimAmount,
 } from '../utils/overview'
-import { normalizeExpenseCategory } from '../utils/spending'
 import { MonthSelector } from './MonthSelector'
+
+const EXPENSE_META_BY_ID = new Map(
+  EXPENSE_CATEGORIES.map((meta) => [meta.id as ExpenseCategory, meta])
+)
+
+function formatSignedCurrency(amount: number): string {
+  return `${amount >= 0 ? '+' : '-'}${formatCurrency(Math.abs(amount))}`
+}
 
 interface OverviewTabProps {
   user: HouseholdUser
@@ -35,6 +47,13 @@ interface OverviewTabProps {
   onMonthChange: (monthKey: string) => void
   includeSavingsInLeftover: boolean
   onIncludeSavingsInLeftoverChange: (include: boolean) => void
+  simulateHousingBills: boolean
+  simulatedHousingInput: string
+  onSimulateHousingBillsChange: (
+    enabled: boolean,
+    actualHousingBills: number
+  ) => void
+  onSimulatedHousingInputChange: (value: string) => void
   onNavigate: (tab: TabId) => void
 }
 
@@ -46,11 +65,24 @@ export function OverviewTab({
   onMonthChange,
   includeSavingsInLeftover,
   onIncludeSavingsInLeftoverChange,
+  simulateHousingBills,
+  simulatedHousingInput,
+  onSimulateHousingBillsChange,
+  onSimulatedHousingInputChange,
   onNavigate,
 }: OverviewTabProps) {
   const monthTx = transactions.filter(
     (t) => getMonthKey(t.date) === selectedMonth
   )
+
+  const parsedSimInput = parseHousingSimAmount(simulatedHousingInput)
+  const housingBillsOverride = simulateHousingBills ? parsedSimInput : null
+  const isInputEmptyFallback =
+    simulateHousingBills && simulatedHousingInput.trim() === ''
+  const isInputInvalid =
+    simulateHousingBills &&
+    simulatedHousingInput.trim() !== '' &&
+    parsedSimInput === null
 
   const {
     totalIncome,
@@ -61,7 +93,15 @@ export function OverviewTab({
     leftover,
     leftoverRate,
     isPositive,
-  } = computeOverviewLeftover(monthTx, includeSavingsInLeftover)
+    actualExpenses,
+    actualLeftover,
+    actualHousingBills,
+    effectiveHousingBills,
+    isHousingSimulated,
+    leftoverDelta,
+  } = computeOverviewLeftover(monthTx, includeSavingsInLeftover, {
+    housingBillsOverride,
+  })
 
   // Comparison bar heights (relative to max of all 4 buckets)
   const maxVal = Math.max(
@@ -89,18 +129,21 @@ export function OverviewTab({
   )
 
   // Per-category segments for Expenses & Savings stacked bars (largest at bottom)
-  const expenseSegments = EXPENSE_CATEGORIES.map((meta) => ({
-    meta,
-    amount: monthTx
-      .filter(
-        (t) =>
-          t.type === 'expense' &&
-          normalizeExpenseCategory(t.category) === meta.id
-      )
-      .reduce((sum, t) => sum + t.amount, 0),
-  }))
-    .filter((s) => s.amount > 0)
-    .sort((a, b) => b.amount - a.amount)
+  const expenseSegments = computeOverviewExpenseCategories(monthTx, {
+    housingBillsOverride,
+  }).flatMap((entry) => {
+    const meta = EXPENSE_META_BY_ID.get(entry.category)
+    return meta
+      ? [
+          {
+            meta,
+            amount: entry.amount,
+            pct: entry.pct,
+            isSimulated: entry.isSimulated,
+          },
+        ]
+      : []
+  })
 
   const allSavingsMetas = [...SAVINGS_CATEGORIES, SAVINGS_META]
   const savingsSegments = allSavingsMetas
@@ -137,24 +180,27 @@ export function OverviewTab({
   const expensesSplit = householdSplit.expenses
   const savingsSplit = householdSplit.savings
 
-  // Top 3 spending categories preview for wider screens
-  const topCategories = EXPENSE_CATEGORIES.map((meta) => {
-    const spent = monthTx
-      .filter(
-        (t) =>
-          t.type === 'expense' &&
-          normalizeExpenseCategory(t.category) === meta.id
-      )
-      .reduce((sum, t) => sum + t.amount, 0)
-    return {
-      meta,
-      spent,
-      pct: totalExpenses > 0 ? (spent / totalExpenses) * 100 : 0,
-    }
-  })
-    .filter((c) => c.spent > 0)
-    .sort((a, b) => b.spent - a.spent)
-    .slice(0, 3)
+  // Top 3 spending categories preview for wider screens (kept in sync with simulated override)
+  const topCategories = expenseSegments.slice(0, 3)
+
+  const simDeltaTextClass =
+    leftoverDelta > 0
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : leftoverDelta < 0
+        ? 'text-rose-600 dark:text-rose-400'
+        : 'text-slate-500 dark:text-slate-400'
+
+  const formulaText = isHousingSimulated
+    ? includeSavingsInLeftover
+      ? excludedSavings > 0
+        ? `Income − Expenses (sim. Housing/Bills) − Savings (excl. ${formatCurrency(excludedSavings)} pre-tax)`
+        : 'Income − Expenses (sim. Housing/Bills) − Savings'
+      : 'Income − Expenses (sim. Housing/Bills; Savings excluded)'
+    : includeSavingsInLeftover
+      ? excludedSavings > 0
+        ? `Income − Expenses − Savings (excl. ${formatCurrency(excludedSavings)} pre-tax)`
+        : 'Income − Expenses − Savings'
+      : 'Income − Expenses (Savings excluded)'
 
   return (
     <div className="animate-tab-enter space-y-4 md:space-y-5">
@@ -164,12 +210,28 @@ export function OverviewTab({
 
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12 md:gap-5">
         {/* 4-Bucket Hero Card: Income, Expenses, Savings, Leftover */}
-        <section className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors md:col-span-7 dark:border-slate-700/80 dark:bg-[#1E293B]">
+        <section
+          className={`rounded-[20px] border bg-white p-5 shadow-2xs transition-colors md:col-span-7 dark:bg-[#1E293B] ${
+            isHousingSimulated
+              ? 'border-blue-300/80 dark:border-blue-500/45'
+              : 'border-slate-200 dark:border-slate-700/80'
+          }`}
+        >
           <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Leftover
-              </p>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Leftover
+                </p>
+                {isHousingSimulated && (
+                  <span
+                    id="overview-sim-badge"
+                    className="rounded-full bg-blue-500/12 px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide text-blue-600 dark:bg-blue-500/20 dark:text-blue-300"
+                  >
+                    Simulated
+                  </span>
+                )}
+              </div>
               <p
                 id="overview-leftover-hero"
                 className={`mt-1 text-3xl font-bold tracking-tight tabular-nums ${
@@ -179,15 +241,21 @@ export function OverviewTab({
                 {isPositive ? '+' : '-'}
                 {formatCurrency(Math.abs(leftover))}
               </p>
+              {isHousingSimulated && (
+                <p
+                  id="overview-leftover-sim-diff"
+                  className={`mt-0.5 text-xs font-medium tabular-nums ${simDeltaTextClass}`}
+                >
+                  {leftoverDelta === 0
+                    ? `Matches actual (${formatSignedCurrency(actualLeftover)})`
+                    : `${formatSignedCurrency(leftoverDelta)} vs. actual ${formatSignedCurrency(actualLeftover)}`}
+                </p>
+              )}
               <p
                 id="overview-leftover-formula"
                 className="mt-0.5 text-[0.6875rem] text-slate-400 dark:text-slate-500"
               >
-                {includeSavingsInLeftover
-                  ? excludedSavings > 0
-                    ? `Income − Expenses − Savings (excl. ${formatCurrency(excludedSavings)} pre-tax)`
-                    : 'Income − Expenses − Savings'
-                  : 'Income − Expenses (Savings excluded)'}
+                {formulaText}
               </p>
             </div>
             {totalIncome > 0 && (
@@ -257,6 +325,140 @@ export function OverviewTab({
             </button>
           </div>
 
+          {/* What-If Simulator: Temporarily override Housing/Bills total */}
+          <div
+            id="overview-housing-sim-row"
+            className={`mt-2.5 rounded-2xl border px-3.5 py-2.5 transition-colors ${
+              simulateHousingBills
+                ? 'border-blue-200/90 bg-blue-50/55 dark:border-blue-500/35 dark:bg-blue-950/25'
+                : 'border-slate-100 bg-slate-50/90 dark:border-slate-700/60 dark:bg-slate-900/45'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors ${
+                    simulateHousingBills
+                      ? 'bg-blue-500/15 text-[#3B82F6] dark:bg-blue-500/20 dark:text-blue-400'
+                      : 'bg-blue-500/10 text-blue-500/80 dark:bg-slate-800 dark:text-blue-400/80'
+                  }`}
+                >
+                  <Home className="h-3.5 w-3.5" strokeWidth={2.2} />
+                </span>
+                <div className="min-w-0">
+                  <label
+                    htmlFor="overview-housing-sim-toggle"
+                    className="block cursor-pointer text-xs font-semibold leading-tight text-slate-700 dark:text-slate-200"
+                  >
+                    Simulate Housing/Bills
+                  </label>
+                  <p
+                    id="overview-housing-sim-subtitle"
+                    className={`mt-0.5 text-[0.6875rem] leading-snug tabular-nums ${
+                      simulateHousingBills
+                        ? 'text-slate-500 dark:text-slate-400'
+                        : 'text-slate-400 dark:text-slate-500'
+                    }`}
+                  >
+                    {simulateHousingBills
+                      ? `Actual ${formatCurrency(actualHousingBills)} · Preview only (not saved)`
+                      : parsedSimInput !== null
+                        ? `Actual ${formatCurrency(actualHousingBills)} · Saved ${formatCurrency(parsedSimInput)}`
+                        : `Actual ${formatCurrency(actualHousingBills)} this month`}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                id="overview-housing-sim-toggle"
+                role="switch"
+                aria-checked={simulateHousingBills}
+                aria-label="Simulate Housing/Bills"
+                onClick={() =>
+                  onSimulateHousingBillsChange(
+                    !simulateHousingBills,
+                    actualHousingBills
+                  )
+                }
+                className="-my-2 inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-end focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 rounded-xl"
+              >
+                <span
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 ${
+                    simulateHousingBills
+                      ? 'bg-[#3B82F6]'
+                      : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                      simulateHousingBills ? 'translate-x-5.5' : 'translate-x-1'
+                    }`}
+                  />
+                </span>
+              </button>
+            </div>
+
+            {simulateHousingBills && (
+              <div className="mt-2.5 border-t border-blue-200/70 pt-2.5 dark:border-blue-500/25">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-[8rem] flex-1">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400 dark:text-slate-500"
+                    >
+                      $
+                    </span>
+                    <input
+                      id="overview-housing-sim-input"
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-label="Simulated Housing/Bills amount"
+                      aria-invalid={isInputInvalid || undefined}
+                      value={simulatedHousingInput}
+                      placeholder={formatHousingSimInputValue(
+                        actualHousingBills
+                      )}
+                      onChange={(e) =>
+                        onSimulatedHousingInputChange(e.target.value)
+                      }
+                      className={`min-h-[44px] w-full rounded-xl border bg-white py-2 pl-7 pr-3 text-sm font-semibold text-slate-900 tabular-nums placeholder:text-slate-400 focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-slate-50 dark:placeholder:text-slate-500 ${
+                        isInputInvalid
+                          ? 'border-amber-400 focus:border-amber-500 focus:ring-amber-500/20 dark:border-amber-400/60 dark:focus:border-amber-400 dark:focus:ring-amber-400/20'
+                          : 'border-blue-200 focus:border-[#3B82F6] focus:ring-blue-500/20 dark:border-blue-500/40 dark:focus:border-blue-400 dark:focus:ring-blue-400/20'
+                      }`}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    id="overview-housing-sim-reset"
+                    onClick={() =>
+                      onSimulatedHousingInputChange(
+                        formatHousingSimInputValue(actualHousingBills)
+                      )
+                    }
+                    className="min-h-[44px] shrink-0 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:border-blue-300 hover:text-blue-600 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-500/50 dark:hover:text-blue-300"
+                  >
+                    Use actual
+                  </button>
+                </div>
+
+                {(isInputEmptyFallback || isInputInvalid) && (
+                  <p
+                    id="overview-housing-sim-hint"
+                    className="mt-1.5 text-[0.6875rem] leading-snug text-slate-500 tabular-nums dark:text-slate-400"
+                  >
+                    {isInputInvalid
+                      ? `Enter a valid non-negative amount (up to 2 decimals) — showing actual (${formatCurrency(actualHousingBills)}).`
+                      : `Showing actual Housing/Bills (${formatCurrency(actualHousingBills)}) until you enter an amount.`}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* 4 Buckets Grid: Income, Expenses, Savings, Leftover */}
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3">
             <div
@@ -277,9 +479,17 @@ export function OverviewTab({
             <button
               type="button"
               id="bucket-expenses"
-              aria-label={`View Expenses breakdown (${formatCurrency(totalExpenses)})`}
+              aria-label={
+                isHousingSimulated
+                  ? `View Expenses breakdown (${formatCurrency(totalExpenses)} simulated, actual ${formatCurrency(actualExpenses)})`
+                  : `View Expenses breakdown (${formatCurrency(totalExpenses)})`
+              }
               onClick={() => onNavigate('spending')}
-              className="group min-w-0 cursor-pointer rounded-2xl border border-slate-100 bg-slate-50/90 p-3 text-left transition-all hover:border-indigo-300/80 hover:bg-indigo-50/40 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 sm:p-3.5 dark:border-slate-700/60 dark:bg-slate-900/45 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10"
+              className={`group min-w-0 cursor-pointer rounded-2xl border bg-slate-50/90 p-3 text-left transition-all hover:border-indigo-300/80 hover:bg-indigo-50/40 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 sm:p-3.5 dark:bg-slate-900/45 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10 ${
+                isHousingSimulated
+                  ? 'border-blue-200/90 dark:border-blue-500/35'
+                  : 'border-slate-100 dark:border-slate-700/60'
+              }`}
             >
               <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                 <span className="flex min-w-0 items-center gap-1.5">
@@ -296,6 +506,15 @@ export function OverviewTab({
               <p className="mt-2 truncate text-base font-bold tracking-tight text-slate-900 tabular-nums sm:text-lg dark:text-slate-50">
                 {formatCurrency(totalExpenses)}
               </p>
+              {isHousingSimulated && (
+                <p
+                  id="bucket-expenses-sim-note"
+                  className="mt-1 text-[0.6875rem] leading-snug text-blue-600/90 tabular-nums dark:text-blue-400/90"
+                >
+                  Housing/Bills {formatCurrency(effectiveHousingBills)} · actual{' '}
+                  {formatCurrency(actualHousingBills)}
+                </p>
+              )}
             </button>
 
             <button
@@ -370,17 +589,33 @@ export function OverviewTab({
                 {isPositive ? '+' : '-'}
                 {formatCurrency(Math.abs(leftover))}
               </p>
+              {isHousingSimulated && (
+                <p
+                  id="bucket-leftover-sim-note"
+                  className={`mt-1 text-[0.6875rem] leading-snug tabular-nums ${simDeltaTextClass}`}
+                >
+                  {leftoverDelta === 0
+                    ? 'Matches actual'
+                    : `${formatSignedCurrency(leftoverDelta)} vs. actual`}
+                </p>
+              )}
             </div>
           </div>
 
           {/* 4-Bucket Side-by-Side Comparison Bar Chart */}
           <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-700/60">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Monthly Buckets
               </span>
               <span className="text-[0.6875rem] font-medium text-slate-400 dark:text-slate-500">
                 {monthTx.length} {monthTx.length === 1 ? 'entry' : 'entries'}
+                {isHousingSimulated && (
+                  <span className="text-blue-600 dark:text-blue-400">
+                    {' '}
+                    · Simulated
+                  </span>
+                )}
               </span>
             </div>
 
@@ -405,7 +640,11 @@ export function OverviewTab({
               <button
                 type="button"
                 id="overview-bar-expenses"
-                aria-label={`View Expenses breakdown (${formatCurrency(totalExpenses)})`}
+                aria-label={
+                  isHousingSimulated
+                    ? `View Expenses breakdown (${formatCurrency(totalExpenses)} simulated, actual ${formatCurrency(actualExpenses)})`
+                    : `View Expenses breakdown (${formatCurrency(totalExpenses)})`
+                }
                 onClick={() => onNavigate('spending')}
                 className="group flex min-w-0 cursor-pointer flex-col items-center rounded-2xl p-1 -m-1 transition-all hover:bg-indigo-50/60 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 dark:hover:bg-indigo-500/10"
               >
@@ -422,7 +661,12 @@ export function OverviewTab({
                       {expenseSegments.map((seg) => (
                         <div
                           key={seg.meta.id}
-                          title={`${seg.meta.label}: ${formatCurrency(seg.amount)}`}
+                          data-category={seg.meta.id}
+                          title={
+                            seg.isSimulated
+                              ? `${seg.meta.label}: ${formatCurrency(seg.amount)} (simulated; actual ${formatCurrency(actualHousingBills)})`
+                              : `${seg.meta.label}: ${formatCurrency(seg.amount)}`
+                          }
                           style={{
                             flexGrow: seg.amount,
                             backgroundColor: seg.meta.color,
@@ -557,13 +801,17 @@ export function OverviewTab({
             {(expenseSegments.length > 0 || savingsSegments.length > 0) && (
               <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3.5 dark:border-slate-700/60">
                 {expenseSegments.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.6875rem]">
+                  <div
+                    id="overview-expenses-legend"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.6875rem]"
+                  >
                     <span className="font-semibold text-slate-500 dark:text-slate-400">
                       Expenses:
                     </span>
                     {expenseSegments.map((seg) => (
                       <span
                         key={seg.meta.id}
+                        data-category={seg.meta.id}
                         className="flex items-center gap-1.5 text-slate-600 tabular-nums dark:text-slate-300"
                       >
                         <span
@@ -575,6 +823,11 @@ export function OverviewTab({
                           <span className="text-slate-400 dark:text-slate-500">
                             {formatCurrency(seg.amount, true)}
                           </span>
+                          {seg.isSimulated && (
+                            <span className="ml-1 font-semibold text-blue-600 dark:text-blue-400">
+                              (sim)
+                            </span>
+                          )}
                         </span>
                       </span>
                     ))}
@@ -784,31 +1037,57 @@ export function OverviewTab({
                 )
               })}
             </div>
+
+            {isHousingSimulated && (
+              <p
+                id="household-split-actual-note"
+                className="mt-4 border-t border-slate-100 pt-3 text-[0.6875rem] leading-snug text-slate-500 dark:border-slate-700/60 dark:text-slate-400"
+              >
+                Split totals reflect actual logged entries (Housing/Bills
+                simulation excluded).
+              </p>
+            )}
           </section>
 
           {/* Top Categories Quick Card (visible on md+ to balance column heights) */}
           {topCategories.length > 0 && (
-            <section className="hidden rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors md:block dark:border-slate-700/80 dark:bg-[#1E293B]">
+            <section
+              id="overview-top-categories"
+              className="hidden rounded-[20px] border border-slate-200 bg-white p-5 shadow-2xs transition-colors md:block dark:border-slate-700/80 dark:bg-[#1E293B]"
+            >
               <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Top Spending Categories
               </h2>
               <div className="space-y-3">
-                {topCategories.map(({ meta, spent, pct }) => {
+                {topCategories.map(({ meta, amount, pct, isSimulated }) => {
                   const Icon = meta.icon
                   return (
-                    <div key={meta.id} className="flex items-center gap-3">
+                    <div
+                      key={meta.id}
+                      data-testid="top-category-row"
+                      data-category={meta.id}
+                      className="flex items-center gap-3"
+                    >
                       <div
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${meta.softBg} ${meta.textClass}`}
                       >
                         <Icon className="h-4 w-4" strokeWidth={2} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
                             {meta.label}
+                            {isSimulated && (
+                              <span className="ml-1 text-[0.6875rem] font-semibold text-blue-600 dark:text-blue-400">
+                                · sim
+                              </span>
+                            )}
                           </span>
-                          <span className="font-bold text-slate-900 tabular-nums dark:text-slate-50">
-                            {formatCurrency(spent)}
+                          <span className="shrink-0 font-bold text-slate-900 tabular-nums dark:text-slate-50">
+                            {formatCurrency(amount)}{' '}
+                            <span className="text-[0.6875rem] font-medium text-slate-400 dark:text-slate-500">
+                              ({Math.round(pct)}%)
+                            </span>
                           </span>
                         </div>
                         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">

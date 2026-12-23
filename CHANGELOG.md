@@ -2,6 +2,12 @@
 
 All notable changes to **Hearth** are documented in this file.
 
+## [v2.4] - 2026-12-23
+- Added a temporary **Housing/Bills What-If Simulator** toggle on the **Overview** tab to preview a custom monthly `Housing/Bills` estimate (with `$0` support and a quick **Use actual** reset) without modifying Firestore, recurring rules, or Google Sheets backups
+- Added live **Actual vs. Simulated** Leftover and Expenses diffs, updated formula text, automatic emerald/rose surplus-deficit color flipping, and synchronized updates across the 4-bucket comparison chart, Expenses legend, and Top Spending Categories card (while keeping **Household Split** on actual logged entries with an explanatory note)
+- Composed the simulator cleanly with the **Include Savings in Leftover** toggle (keeping Pre-tax retirement excluded) and preserved the active simulation across months and tab switches during the session
+- Added reload and sign-out safety defaults so the simulator toggle always starts **OFF** on fresh load while remembering only the last valid custom estimate locally in `localStorage`
+
 ## [v2.3] - 2026-12-23
 - Added **Live Google Sheets Backup** powered by a single shared **Hearth Ledger** Google Sheet (with an interactive Dashboard tab, live formulas, month selector, and 3 native charts)
 - Added a header Google Sheets Backup drawer with **Sync to Sheets**, configurable automatic sync schedule (**Daily**, **Weekly**, **Bi-Weekly**, **Monthly**), and direct **Open Google Sheet** link

@@ -77,11 +77,23 @@ import {
 import {
   DEFAULT_HOME_TAB,
   DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER,
+  formatHousingSimInputValue,
+  parseHousingSimAmount,
+  readStoredHousingSimAmount,
+  writeStoredHousingSimAmount,
 } from './utils/overview'
 import {
   normalizeCategoryLimits,
   normalizeExpenseCategory,
 } from './utils/spending'
+
+function getSafeLocalStorage() {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null
+  } catch {
+    return null
+  }
+}
 
 function toFirestoreTransactionPayload(tx: Omit<Transaction, 'id'>) {
   const payload: Record<string, unknown> = {
@@ -133,6 +145,11 @@ export function App() {
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey)
   const [includeSavingsInLeftover, setIncludeSavingsInLeftover] =
     useState<boolean>(DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER)
+  const [simulateHousingBills, setSimulateHousingBills] =
+    useState<boolean>(false)
+  const [simulatedHousingInput, setSimulatedHousingInput] = useState<string>(
+    () => readStoredHousingSimAmount(getSafeLocalStorage())
+  )
 
   // Auth state
   const [authLoading, setAuthLoading] = useState<boolean>(
@@ -210,6 +227,7 @@ export function App() {
         setUser(null)
         setActiveTab(DEFAULT_HOME_TAB)
         setIncludeSavingsInLeftover(DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER)
+        setSimulateHousingBills(false)
         setTransactions([])
         setRecurringRules([])
         setBackupSettings(DEFAULT_BACKUP_SETTINGS)
@@ -226,6 +244,7 @@ export function App() {
       const email = (fbUser.email ?? '').toLowerCase()
       if (!isAllowedEmail(email)) {
         setUser(null)
+        setSimulateHousingBills(false)
         setTransactions([])
         setRecurringRules([])
         setBackupSettings(DEFAULT_BACKUP_SETTINGS)
@@ -792,9 +811,25 @@ export function App() {
     void appUpdate.checkForUpdate('navigation')
   }
 
+  const handleSimulateHousingBillsChange = (
+    enabled: boolean,
+    actualHousingBills: number
+  ) => {
+    setSimulateHousingBills(enabled)
+    if (enabled && parseHousingSimAmount(simulatedHousingInput) === null) {
+      setSimulatedHousingInput(formatHousingSimInputValue(actualHousingBills))
+    }
+  }
+
+  const handleSimulatedHousingInputChange = (nextValue: string) => {
+    setSimulatedHousingInput(nextValue)
+    writeStoredHousingSimAmount(getSafeLocalStorage(), nextValue)
+  }
+
   const handleSignOut = () => {
     setActiveTab(DEFAULT_HOME_TAB)
     setIncludeSavingsInLeftover(DEFAULT_INCLUDE_SAVINGS_IN_LEFTOVER)
+    setSimulateHousingBills(false)
     setBackupModalOpen(false)
     if (!auth) return
     void signOut(auth)
@@ -903,6 +938,10 @@ export function App() {
             onMonthChange={setSelectedMonth}
             includeSavingsInLeftover={includeSavingsInLeftover}
             onIncludeSavingsInLeftoverChange={setIncludeSavingsInLeftover}
+            simulateHousingBills={simulateHousingBills}
+            simulatedHousingInput={simulatedHousingInput}
+            onSimulateHousingBillsChange={handleSimulateHousingBillsChange}
+            onSimulatedHousingInputChange={handleSimulatedHousingInputChange}
             onNavigate={handleTabChange}
           />
         )}

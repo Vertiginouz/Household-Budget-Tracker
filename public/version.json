@@ -1,5 +1,5 @@
 {
-  "version": "2.3",
+  "version": "2.4",
   "releasedAt": "2026-12-23",
-  "changelog": "Added live Google Sheets backup with a Hearth-style Dashboard, manual Sync to Sheets, configurable automatic sync schedule, and one-click Restore from Sheets"
+  "changelog": "Added a temporary Housing/Bills What-If Simulator on Overview to preview custom monthly housing estimates with live Leftover diffs, updated category charts, and zero changes to saved data"
 }
