@@ -89,3 +89,34 @@ Every time Hearth syncs, Google Sheets automatically keeps a version snapshot in
 5. Click **Confirm Restore**. Hearth updates across **Overview**, **Spending**, **Savings**, **Recurring**, and **History** immediately.
 
 > **Security Note:** Never share your `BACKUP_WEBHOOK_SECRET` or Firebase service account JSON key publicly. Hearth's Firestore security rules (`settings/{settingId}`) continue to restrict backup settings to the two verified household Google accounts.
+
+---
+
+## Step 6 — Optional: Automatic `Code.gs` Redeployment via GitHub Actions (`clasp`)
+
+`Code.gs` is **data-driven** — Hearth sends your active expense categories, savings categories, and household members on every sync, so adding categories or members updates the Google Sheet Dashboard automatically without touching `Code.gs`.
+
+On the rare occasion that `scripts/google-apps-script/Code.gs` *does* change (for example, adding a new backed-up collection or redesigning the Dashboard), the included workflow (`.github/workflows/deploy-apps-script.yml`) can automatically push the updated script onto your **existing** Web App deployment so the `/exec` URL never changes.
+
+### One-Time Setup (~3 min on your computer)
+
+1. Turn **Google Apps Script API → ON** at [script.google.com/home/usersettings](https://script.google.com/home/usersettings).
+2. In a local terminal, run:
+   ```bash
+   npx @google/clasp login
+   ```
+   Complete the Google sign-in once. This saves your OAuth credentials to `~/.clasprc.json`.
+3. Copy two IDs from your **Hearth Ledger Backup** project on `script.google.com`:
+   - **Script ID**: **Project Settings** (gear icon) → **IDs → Script ID**
+   - **Deployment ID**: **Deploy → Manage deployments** → copy the **Deployment ID** of your existing Web App deployment (keep it the same so your `/exec` URL stays identical).
+4. In GitHub, open **Settings → Secrets and variables → Actions** and add three secrets:
+   - `CLASPRC_JSON` — the full contents of `~/.clasprc.json`
+   - `APPS_SCRIPT_ID` — your Script ID
+   - `APPS_SCRIPT_DEPLOYMENT_ID` — your existing Deployment ID
+
+Once added:
+- Any push to `main` touching `scripts/google-apps-script/**` automatically pushes and redeploys `Code.gs` in place.
+- You can also run **Actions → Deploy Google Apps Script → Run workflow** anytime to push the latest `Code.gs` immediately.
+- Until those secrets are added, pushes to `main` still succeed cleanly and skip the Apps Script deploy step automatically.
+
+> **Note:** Google can occasionally expire personal-account `clasp` OAuth refresh tokens (if your OAuth app stays in Testing mode). If the `Deploy Google Apps Script` workflow ever reports an auth error, simply rerun `npx @google/clasp login` and update the `CLASPRC_JSON` secret.

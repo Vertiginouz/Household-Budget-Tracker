@@ -1,0 +1,83 @@
+name: Deploy Google Apps Script
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/google-apps-script/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check clasp deployment secrets
+        id: check_secrets
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+          APPS_SCRIPT_DEPLOYMENT_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          missing=""
+          [ -z "$CLASPRC_JSON" ] && missing="$missing CLASPRC_JSON"
+          [ -z "$APPS_SCRIPT_ID" ] && missing="$missing APPS_SCRIPT_ID"
+          [ -z "$APPS_SCRIPT_DEPLOYMENT_ID" ] && missing="$missing APPS_SCRIPT_DEPLOYMENT_ID"
+          if [ -n "$missing" ]; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "Missing required GitHub secrets:$missing" >&2
+              exit 1
+            fi
+            echo "clasp secrets not configured yet ($missing) — skipping automatic Apps Script deployment."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure clasp credentials
+        if: steps.check_secrets.outputs.configured == 'true'
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const os = require("node:os");
+            const clasprcPath = path.join(os.homedir(), ".clasprc.json");
+            fs.writeFileSync(clasprcPath, process.env.CLASPRC_JSON, { mode: 0o600 });
+            fs.writeFileSync(
+              "scripts/google-apps-script/.clasp.json",
+              JSON.stringify({ scriptId: process.env.APPS_SCRIPT_ID.trim(), rootDir: "." }, null, 2) + "\n",
+              { mode: 0o600 }
+            );
+          '
+
+      - name: Push and redeploy Apps Script Web App
+        if: steps.check_secrets.outputs.configured == 'true'
+        working-directory: scripts/google-apps-script
+        env:
+          APPS_SCRIPT_DEPLOYMENT_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID }}
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          npx -y @google/clasp@latest push --force
+          npx -y @google/clasp@latest deploy \
+            --deploymentId "$APPS_SCRIPT_DEPLOYMENT_ID" \
+            --description "Auto-deploy from main (${SHORT_SHA:0:7})"
+
+      - name: Clean up clasp credentials
+        if: always()
+        run: rm -f "$HOME/.clasprc.json" scripts/google-apps-script/.clasp.json

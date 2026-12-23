@@ -990,6 +990,7 @@ export function App() {
           transactions={transactions}
           recurringRules={recurringRules}
           categoryLimits={categoryLimits}
+          members={householdMembers}
           backupSettings={backupSettings}
           appVersion={appUpdate.currentVersion}
           onSaveSettings={handleSaveBackupSettings}

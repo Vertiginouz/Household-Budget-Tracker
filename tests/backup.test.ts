@@ -3,8 +3,10 @@ import test from 'node:test'
 import type { CategoryLimits, RecurringRule, Transaction } from '../src/types.ts'
 import {
   BACKUP_SCHEMA_VERSION,
+  buildBackupDashboardMeta,
   createBackupPayload,
   DEFAULT_BACKUP_SETTINGS,
+  DEFAULT_DASHBOARD_MEMBERS,
   normalizeBackupSettings,
   parseAndValidateBackupPayload,
   planBackupRestore,
@@ -466,5 +468,93 @@ test('shouldRunScheduledBackup honors frequency thresholds, missing lastSyncAt, 
       now
     ),
     true
+  )
+})
+
+test('buildBackupDashboardMeta deduplicates custom categories/members and falls back cleanly', () => {
+  const defaults = buildBackupDashboardMeta()
+  assert.ok(defaults.expenseCategories.includes('Groceries'))
+  assert.ok(defaults.savingsCategories.includes('Vacation'))
+  assert.deepEqual(defaults.excludedFromLeftoverCategories, ['Pre-tax retirement'])
+  assert.deepEqual(defaults.members, [...DEFAULT_DASHBOARD_MEMBERS])
+
+  const custom = buildBackupDashboardMeta({
+    expenseCategories: [' Groceries ', 'Groceries', 'Subscriptions', ''],
+    savingsCategories: ['Vacation', 'Emergency Fund', 'Vacation'],
+    members: [
+      { name: 'Andrew', email: 'AWONG605@GMAIL.COM' },
+      { name: 'Duplicate Andrew', email: 'awong605@gmail.com' },
+      { name: 'Guest', email: 'guest@example.com' },
+    ],
+    excludedFromLeftoverCategories: ['Pre-tax retirement', 'HSA', 'HSA'],
+  })
+
+  assert.deepEqual(custom.expenseCategories, ['Groceries', 'Subscriptions'])
+  assert.deepEqual(custom.savingsCategories, ['Vacation', 'Emergency Fund'])
+  assert.deepEqual(custom.members, [
+    { name: 'Andrew', email: 'awong605@gmail.com' },
+    { name: 'Guest', email: 'guest@example.com' },
+  ])
+  assert.deepEqual(custom.excludedFromLeftoverCategories, [
+    'Pre-tax retirement',
+    'HSA',
+  ])
+})
+
+test('parseAndValidateBackupPayload accepts omitted or valid dashboardMeta and rejects malformed dashboardMeta', () => {
+  const base = createBackupPayload({
+    transactions: [makeTx()],
+    recurringRules: [makeRule()],
+    categoryLimits: { Groceries: 500 },
+    appVersion: '2.3',
+    syncedAt: '2026-12-23T17:00:00.000Z',
+  })
+
+  // Omitted dashboardMeta (legacy Sheet payload) stays valid and populates defaults
+  const withoutMeta = { ...base }
+  delete withoutMeta.dashboardMeta
+  const parsedLegacy = parseAndValidateBackupPayload(withoutMeta)
+  assert.equal(parsedLegacy.ok, true)
+  if (parsedLegacy.ok) {
+    assert.deepEqual(parsedLegacy.payload.dashboardMeta, buildBackupDashboardMeta())
+  }
+
+  // Valid custom dashboardMeta round-trips
+  const customMeta = buildBackupDashboardMeta({
+    expenseCategories: ['Groceries', 'Subscriptions'],
+    savingsCategories: ['Vacation', 'Pre-tax retirement'],
+    members: [
+      { name: 'Andrew', email: 'awong605@gmail.com' },
+      { name: 'Diana', email: 'sokolovadi93@gmail.com' },
+      { name: 'Family', email: 'family@hearth.local' },
+    ],
+  })
+  const parsedCustom = parseAndValidateBackupPayload({
+    ...base,
+    dashboardMeta: customMeta,
+  })
+  assert.equal(parsedCustom.ok, true)
+  if (parsedCustom.ok) {
+    assert.deepEqual(parsedCustom.payload.dashboardMeta, customMeta)
+  }
+
+  // Malformed dashboardMeta rejected
+  assert.equal(
+    parseAndValidateBackupPayload({ ...base, dashboardMeta: 'bad' as never }).ok,
+    false
+  )
+  assert.equal(
+    parseAndValidateBackupPayload({
+      ...base,
+      dashboardMeta: { expenseCategories: 'Groceries' } as never,
+    }).ok,
+    false
+  )
+  assert.equal(
+    parseAndValidateBackupPayload({
+      ...base,
+      dashboardMeta: { members: 'Andrew' } as never,
+    }).ok,
+    false
   )
 })

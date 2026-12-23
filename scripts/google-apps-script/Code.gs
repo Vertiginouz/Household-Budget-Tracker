@@ -26,7 +26,7 @@ var TAB_RECURRING_RULES = 'Recurring Rules'
 var TAB_CATEGORY_LIMITS = 'Category Limits'
 var TAB_SYNC_LOG = 'Sync Log'
 
-var EXPENSE_CATEGORIES = [
+var DEFAULT_EXPENSE_CATEGORIES = [
   'Groceries',
   'Dining Out',
   'Housing/Bills',
@@ -45,7 +45,7 @@ var EXPENSE_CATEGORIES = [
   'Other',
 ]
 
-var SAVINGS_CATEGORIES = [
+var DEFAULT_SAVINGS_CATEGORIES = [
   'Vacation',
   'House',
   'Cars',
@@ -56,9 +56,13 @@ var SAVINGS_CATEGORIES = [
   'Savings',
 ]
 
-var MEMBER_ANDREW_EMAIL = 'awong605@gmail.com'
-var MEMBER_DIANA_EMAIL = 'sokolovadi93@gmail.com'
-var MEMBER_FAMILY_EMAIL = 'family@hearth.local'
+var DEFAULT_EXCLUDED_CATEGORIES = ['Pre-tax retirement']
+
+var DEFAULT_DASHBOARD_MEMBERS = [
+  { name: 'Andrew', email: 'awong605@gmail.com' },
+  { name: 'Diana', email: 'sokolovadi93@gmail.com' },
+  { name: 'Family', email: 'family@hearth.local' },
+]
 
 var TRANSACTIONS_HEADERS = [
   'ID',
@@ -434,9 +438,170 @@ function getDistinctMonths_(transactions, tz) {
   return months
 }
 
-function buildDashboardTab_(ss, transactions, syncedAt, tz) {
+function dedupeCleanStrings_(rawList, fallbackList) {
+  var source =
+    Array.isArray(rawList) && rawList.length > 0 ? rawList : fallbackList
+  var seen = {}
+  var out = []
+  for (var i = 0; i < source.length; i++) {
+    var trimmed = String(source[i] || '').trim()
+    if (!trimmed || seen[trimmed]) continue
+    seen[trimmed] = true
+    out.push(trimmed)
+  }
+  return out.length > 0 ? out : fallbackList.slice()
+}
+
+function shortMemberLabel_(displayName, email) {
+  var normalizedEmail = String(email || '').trim().toLowerCase()
+  if (normalizedEmail === 'family@hearth.local') return 'Family'
+  var trimmed = String(displayName || '').trim()
+  if (trimmed) return trimmed.split(/\s+/)[0]
+  return normalizedEmail.split('@')[0] || 'Member'
+}
+
+function resolveDashboardMeta_(payload, transactions, categoryLimits) {
+  var rawMeta =
+    payload && payload.dashboardMeta && typeof payload.dashboardMeta === 'object'
+      ? payload.dashboardMeta
+      : {}
+
+  var expenseCategories = dedupeCleanStrings_(
+    rawMeta.expenseCategories,
+    DEFAULT_EXPENSE_CATEGORIES
+  )
+  var expSeen = {}
+  for (var e = 0; e < expenseCategories.length; e++) {
+    expSeen[expenseCategories[e]] = true
+  }
+  for (var i = 0; i < transactions.length; i++) {
+    var tx = transactions[i]
+    if (tx.type === 'expense') {
+      var expCat = String(tx.category || '').trim()
+      if (expCat && !expSeen[expCat]) {
+        expSeen[expCat] = true
+        expenseCategories.push(expCat)
+      }
+    }
+  }
+  var limitKeys = Object.keys(categoryLimits || {})
+  for (var lk = 0; lk < limitKeys.length; lk++) {
+    var limCat = String(limitKeys[lk] || '').trim()
+    if (limCat && !expSeen[limCat]) {
+      expSeen[limCat] = true
+      expenseCategories.push(limCat)
+    }
+  }
+
+  var savingsCategories = dedupeCleanStrings_(
+    rawMeta.savingsCategories,
+    DEFAULT_SAVINGS_CATEGORIES
+  )
+  var savSeen = {}
+  for (var sv = 0; sv < savingsCategories.length; sv++) {
+    savSeen[savingsCategories[sv]] = true
+  }
+  for (var j = 0; j < transactions.length; j++) {
+    var stx = transactions[j]
+    if (stx.type === 'savings') {
+      var savCat = String(stx.category || '').trim()
+      if (savCat && !savSeen[savCat]) {
+        savSeen[savCat] = true
+        savingsCategories.push(savCat)
+      }
+    }
+  }
+
+  var excludedCategories = dedupeCleanStrings_(
+    rawMeta.excludedFromLeftoverCategories,
+    DEFAULT_EXCLUDED_CATEGORIES
+  )
+  var excludedMap = {}
+  for (var ex = 0; ex < excludedCategories.length; ex++) {
+    excludedMap[excludedCategories[ex]] = true
+  }
+
+  var members = []
+  var memberSeen = {}
+  var sourceMembers =
+    Array.isArray(rawMeta.members) && rawMeta.members.length > 0
+      ? rawMeta.members
+      : DEFAULT_DASHBOARD_MEMBERS
+  for (var m = 0; m < sourceMembers.length; m++) {
+    var entry = sourceMembers[m]
+    if (!entry || typeof entry !== 'object') continue
+    var mEmail = String(entry.email || '').trim().toLowerCase()
+    var mName = String(entry.name || '').trim() || shortMemberLabel_('', mEmail)
+    if (!mEmail || memberSeen[mEmail]) continue
+    memberSeen[mEmail] = true
+    members.push({ name: mName, email: mEmail })
+  }
+  if (members.length === 0) {
+    for (var dm = 0; dm < DEFAULT_DASHBOARD_MEMBERS.length; dm++) {
+      var dEntry = DEFAULT_DASHBOARD_MEMBERS[dm]
+      memberSeen[dEntry.email] = true
+      members.push({ name: dEntry.name, email: dEntry.email })
+    }
+  }
+  for (var k = 0; k < transactions.length; k++) {
+    var txEmail = String(transactions[k].loggedByEmail || '')
+      .trim()
+      .toLowerCase()
+    if (txEmail && !memberSeen[txEmail]) {
+      memberSeen[txEmail] = true
+      members.push({
+        name: shortMemberLabel_(transactions[k].loggedByName, txEmail),
+        email: txEmail,
+      })
+    }
+  }
+
+  return {
+    expenseCategories: expenseCategories,
+    savingsCategories: savingsCategories,
+    excludedCategories: excludedCategories,
+    excludedMap: excludedMap,
+    members: members,
+  }
+}
+
+function escapeFormulaString_(value) {
+  return String(value || '').replace(/"/g, '""')
+}
+
+function buildExclusionCriteria_(excludedCategories) {
+  var criteria = ''
+  for (var i = 0; i < excludedCategories.length; i++) {
+    criteria +=
+      ',\'Transactions\'!$E$2:$E,"<>' +
+      escapeFormulaString_(excludedCategories[i]) +
+      '"'
+  }
+  return criteria
+}
+
+function buildPreTaxSumFormula_(monthCellRef, excludedCategories) {
+  if (!excludedCategories || excludedCategories.length === 0) {
+    return '=0'
+  }
+  var parts = []
+  for (var i = 0; i < excludedCategories.length; i++) {
+    parts.push(
+      'SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,' +
+        monthCellRef +
+        ',\'Transactions\'!$D$2:$D,"savings",\'Transactions\'!$E$2:$E,"' +
+        escapeFormulaString_(excludedCategories[i]) +
+        '")'
+    )
+  }
+  return '=' + parts.join('+')
+}
+
+function buildDashboardTab_(ss, transactions, meta, syncedAt, tz) {
   var sheet = getOrCreateSheet_(ss, TAB_DASHBOARD)
-  var previousSelectedMonth = String(sheet.getRange('B3').getDisplayValue() || '').trim()
+  var previousSelectedMonth = String(
+    sheet.getRange('B3').getDisplayValue() || ''
+  ).trim()
 
   // Remove old charts and conditional format rules so rebuild stays clean
   var existingCharts = sheet.getCharts()
@@ -454,6 +619,12 @@ function buildDashboardTab_(ss, transactions, syncedAt, tz) {
     months.indexOf(previousSelectedMonth) !== -1
       ? previousSelectedMonth
       : latestMonth
+
+  var exclusionCriteria = buildExclusionCriteria_(meta.excludedCategories)
+  var preTaxSummaryFormula = buildPreTaxSumFormula_(
+    '$B$3',
+    meta.excludedCategories
+  )
 
   // Title banner
   sheet.getRange('A1:G1').merge()
@@ -520,9 +691,11 @@ function buildDashboardTab_(ss, transactions, syncedAt, tz) {
     ],
     [
       'After-Tax Savings',
-      '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,$B$3,\'Transactions\'!$D$2:$D,"savings",\'Transactions\'!$E$2:$E,"<>Pre-tax retirement")',
+      '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,$B$3,\'Transactions\'!$D$2:$D,"savings"' +
+        exclusionCriteria +
+        ')',
       '=IFERROR(B8/$B$6,0)',
-      'Excludes Pre-tax retirement',
+      'Excludes ' + (meta.excludedCategories.join(', ') || 'none'),
     ],
     [
       'Leftover',
@@ -532,7 +705,7 @@ function buildDashboardTab_(ss, transactions, syncedAt, tz) {
     ],
     [
       'Pre-Tax Retirement',
-      '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,$B$3,\'Transactions\'!$D$2:$D,"savings",\'Transactions\'!$E$2:$E,"Pre-tax retirement")',
+      preTaxSummaryFormula,
       '=IFERROR(B10/$B$6,0)',
       'Excluded from Leftover',
     ],
@@ -542,9 +715,14 @@ function buildDashboardTab_(ss, transactions, syncedAt, tz) {
   sheet.getRange('A9:D9').setFontWeight('bold').setBackground('#EEF2FF')
   sheet.getRange('A10:D10').setFontColor('#92400E').setBackground('#FFFBEB')
 
-  // Section 2: Household Split (A12:G16)
+  // Section 2: Household Split (dynamic member count)
+  var splitHeaderRow = 12
+  var splitStartRow = splitHeaderRow + 1
+  var splitEndRow = splitStartRow + meta.members.length - 1
+  var splitTotalRow = splitEndRow + 1
+
   sheet
-    .getRange('A12:G12')
+    .getRange(splitHeaderRow, 1, 1, 7)
     .setValues([
       ['Member', 'Income', 'Inc %', 'Expenses', 'Exp %', 'Savings', 'Sav %'],
     ])
@@ -552,92 +730,101 @@ function buildDashboardTab_(ss, transactions, syncedAt, tz) {
     .setBackground('#1E293B')
     .setFontColor('#F8FAFC')
 
-  var splitRows = [
-    ['Andrew', MEMBER_ANDREW_EMAIL],
-    ['Diana', MEMBER_DIANA_EMAIL],
-    ['Family', MEMBER_FAMILY_EMAIL],
-  ]
   var splitValues = []
-  for (var s = 0; s < splitRows.length; s++) {
-    var rowNum = 13 + s
-    var email = splitRows[s][1]
+  for (var s = 0; s < meta.members.length; s++) {
+    var rowNum = splitStartRow + s
+    var email = escapeFormulaString_(meta.members[s].email)
     splitValues.push([
-      splitRows[s][0],
+      escapeSheetText_(meta.members[s].name),
       '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,$B$3,\'Transactions\'!$D$2:$D,"income",\'Transactions\'!$I$2:$I,"' +
         email +
         '")',
-      '=IFERROR(B' + rowNum + '/$B$16,0)',
+      '=IFERROR(B' + rowNum + '/$B$' + splitTotalRow + ',0)',
       '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,$B$3,\'Transactions\'!$D$2:$D,"expense",\'Transactions\'!$I$2:$I,"' +
         email +
         '")',
-      '=IFERROR(D' + rowNum + '/$D$16,0)',
+      '=IFERROR(D' + rowNum + '/$D$' + splitTotalRow + ',0)',
       '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,$B$3,\'Transactions\'!$D$2:$D,"savings",\'Transactions\'!$I$2:$I,"' +
         email +
         '")',
-      '=IFERROR(F' + rowNum + '/$F$16,0)',
+      '=IFERROR(F' + rowNum + '/$F$' + splitTotalRow + ',0)',
     ])
   }
   splitValues.push([
     'Total',
-    '=SUM(B13:B15)',
-    '=IFERROR(B16/B16,0)',
-    '=SUM(D13:D15)',
-    '=IFERROR(D16/D16,0)',
-    '=SUM(F13:F15)',
-    '=IFERROR(F16/F16,0)',
+    '=SUM(B' + splitStartRow + ':B' + splitEndRow + ')',
+    '=IFERROR(B' + splitTotalRow + '/B' + splitTotalRow + ',0)',
+    '=SUM(D' + splitStartRow + ':D' + splitEndRow + ')',
+    '=IFERROR(D' + splitTotalRow + '/D' + splitTotalRow + ',0)',
+    '=SUM(F' + splitStartRow + ':F' + splitEndRow + ')',
+    '=IFERROR(F' + splitTotalRow + '/F' + splitTotalRow + ',0)',
   ])
-  sheet.getRange('A13:G16').setValues(splitValues)
-  sheet.getRange('B13:B16').setNumberFormat('$#,##0.00')
-  sheet.getRange('D13:D16').setNumberFormat('$#,##0.00')
-  sheet.getRange('F13:F16').setNumberFormat('$#,##0.00')
-  sheet.getRange('C13:C16').setNumberFormat('0.0%')
-  sheet.getRange('E13:E16').setNumberFormat('0.0%')
-  sheet.getRange('G13:G16').setNumberFormat('0.0%')
-  sheet.getRange('A16:G16').setFontWeight('bold').setBackground('#F1F5F9')
-
-  // Section 3: Expense Category Breakdown (A18:E35)
+  sheet.getRange(splitStartRow, 1, splitValues.length, 7).setValues(splitValues)
+  sheet.getRange(splitStartRow, 2, splitValues.length, 1).setNumberFormat('$#,##0.00')
+  sheet.getRange(splitStartRow, 4, splitValues.length, 1).setNumberFormat('$#,##0.00')
+  sheet.getRange(splitStartRow, 6, splitValues.length, 1).setNumberFormat('$#,##0.00')
+  sheet.getRange(splitStartRow, 3, splitValues.length, 1).setNumberFormat('0.0%')
+  sheet.getRange(splitStartRow, 5, splitValues.length, 1).setNumberFormat('0.0%')
+  sheet.getRange(splitStartRow, 7, splitValues.length, 1).setNumberFormat('0.0%')
   sheet
-    .getRange('A18:E18')
+    .getRange(splitTotalRow, 1, 1, 7)
+    .setFontWeight('bold')
+    .setBackground('#F1F5F9')
+
+  // Section 3: Expense Category Breakdown (dynamic category list)
+  var expHeaderRow = splitTotalRow + 2
+  var expStartRow = expHeaderRow + 1
+  var expEndRow = expStartRow + meta.expenseCategories.length - 1
+  var expTotalRow = expEndRow + 1
+
+  sheet
+    .getRange(expHeaderRow, 1, 1, 5)
     .setValues([
-      ['Expense Category', 'Spent', '% of Spend', 'Target Limit', 'Remaining / Over'],
+      [
+        'Expense Category',
+        'Spent',
+        '% of Spend',
+        'Target Limit',
+        'Remaining / Over',
+      ],
     ])
     .setFontWeight('bold')
     .setBackground('#1E293B')
     .setFontColor('#F8FAFC')
 
   var expRows = []
-  for (var e = 0; e < EXPENSE_CATEGORIES.length; e++) {
-    var er = 19 + e
+  for (var e = 0; e < meta.expenseCategories.length; e++) {
+    var er = expStartRow + e
     expRows.push([
-      EXPENSE_CATEGORIES[e],
+      escapeSheetText_(meta.expenseCategories[e]),
       '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,$B$3,\'Transactions\'!$D$2:$D,"expense",\'Transactions\'!$E$2:$E,A' +
         er +
         ')',
-      '=IFERROR(B' + er + '/$B$35,0)',
+      '=IFERROR(B' + er + '/$B$' + expTotalRow + ',0)',
       '=IFERROR(VLOOKUP(A' + er + ',\'Category Limits\'!$A$2:$B,2,FALSE),"")',
       '=IF(ISNUMBER(D' + er + '),D' + er + '-B' + er + ',"")',
     ])
   }
-  sheet.getRange('A19:E34').setValues(expRows)
+  sheet.getRange(expStartRow, 1, expRows.length, 5).setValues(expRows)
   sheet
-    .getRange('A35:E35')
+    .getRange(expTotalRow, 1, 1, 5)
     .setValues([
       [
         'Total Expenses',
-        '=SUM(B19:B34)',
-        '=IFERROR(SUM(C19:C34),0)',
-        '=SUM(D19:D34)',
-        '=IF(D35>0,D35-B35,"")',
+        '=SUM(B' + expStartRow + ':B' + expEndRow + ')',
+        '=IFERROR(SUM(C' + expStartRow + ':C' + expEndRow + '),0)',
+        '=SUM(D' + expStartRow + ':D' + expEndRow + ')',
+        '=IF(D' + expTotalRow + '>0,D' + expTotalRow + '-B' + expTotalRow + ',"")',
       ],
     ])
     .setFontWeight('bold')
     .setBackground('#F1F5F9')
-  sheet.getRange('B19:B35').setNumberFormat('$#,##0.00')
-  sheet.getRange('D19:E35').setNumberFormat('$#,##0.00')
-  sheet.getRange('C19:C35').setNumberFormat('0.0%')
+  sheet.getRange(expStartRow, 2, expRows.length + 1, 1).setNumberFormat('$#,##0.00')
+  sheet.getRange(expStartRow, 4, expRows.length + 1, 2).setNumberFormat('$#,##0.00')
+  sheet.getRange(expStartRow, 3, expRows.length + 1, 1).setNumberFormat('0.0%')
 
   // Conditional formatting for Remaining / Over
-  var remRange = sheet.getRange('E19:E35')
+  var remRange = sheet.getRange(expStartRow, 5, expRows.length + 1, 1)
   var rules = [
     SpreadsheetApp.newConditionalFormatRule()
       .whenNumberGreaterThanOrEqualTo(0)
@@ -654,41 +841,51 @@ function buildDashboardTab_(ss, transactions, syncedAt, tz) {
   ]
   sheet.setConditionalFormatRules(rules)
 
-  // Section 4: Savings Category Breakdown (A37:D46)
+  // Section 4: Savings Category Breakdown (dynamic category list)
+  var savHeaderRow = expTotalRow + 2
+  var savStartRow = savHeaderRow + 1
+  var savEndRow = savStartRow + meta.savingsCategories.length - 1
+  var savTotalRow = savEndRow + 1
+
   sheet
-    .getRange('A37:D37')
+    .getRange(savHeaderRow, 1, 1, 4)
     .setValues([['Savings Category', 'Saved', '% of Savings', 'Tax Type']])
     .setFontWeight('bold')
     .setBackground('#1E293B')
     .setFontColor('#F8FAFC')
 
   var savRows = []
-  for (var v = 0; v < SAVINGS_CATEGORIES.length; v++) {
-    var sr = 38 + v
+  for (var v = 0; v < meta.savingsCategories.length; v++) {
+    var sr = savStartRow + v
+    var savCatName = meta.savingsCategories[v]
     savRows.push([
-      SAVINGS_CATEGORIES[v],
+      escapeSheetText_(savCatName),
       '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,$B$3,\'Transactions\'!$D$2:$D,"savings",\'Transactions\'!$E$2:$E,A' +
         sr +
         ')',
-      '=IFERROR(B' + sr + '/$B$46,0)',
-      SAVINGS_CATEGORIES[v] === 'Pre-tax retirement' ? 'Pre-tax' : 'After-tax',
+      '=IFERROR(B' + sr + '/$B$' + savTotalRow + ',0)',
+      meta.excludedMap[savCatName] ? 'Pre-tax' : 'After-tax',
     ])
   }
-  sheet.getRange('A38:D45').setValues(savRows)
+  sheet.getRange(savStartRow, 1, savRows.length, 4).setValues(savRows)
   sheet
-    .getRange('A46:D46')
+    .getRange(savTotalRow, 1, 1, 4)
     .setValues([
-      ['Total Savings', '=SUM(B38:B45)', '=IFERROR(SUM(C38:C45),0)', 'All savings'],
+      [
+        'Total Savings',
+        '=SUM(B' + savStartRow + ':B' + savEndRow + ')',
+        '=IFERROR(SUM(C' + savStartRow + ':C' + savEndRow + '),0)',
+        'All savings',
+      ],
     ])
     .setFontWeight('bold')
     .setBackground('#F1F5F9')
-  sheet.getRange('B38:B46').setNumberFormat('$#,##0.00')
-  sheet.getRange('C38:C46').setNumberFormat('0.0%')
+  sheet.getRange(savStartRow, 2, savRows.length + 1, 1).setNumberFormat('$#,##0.00')
+  sheet.getRange(savStartRow, 3, savRows.length + 1, 1).setNumberFormat('0.0%')
 
-  // Section 5: Month-by-Month Trend Table (A48+)
-  var trendHeaderRow = 48
-  var trendStartRow = 49
-  var trendEndRow = trendStartRow + months.length - 1
+  // Section 5: Month-by-Month Trend Table (dynamic start row)
+  var trendHeaderRow = savTotalRow + 2
+  var trendStartRow = trendHeaderRow + 1
   sheet
     .getRange(trendHeaderRow, 1, 1, 6)
     .setValues([
@@ -706,10 +903,10 @@ function buildDashboardTab_(ss, transactions, syncedAt, tz) {
     .setFontColor('#F8FAFC')
 
   var trendRows = []
-  for (var m = 0; m < months.length; m++) {
-    var mr = trendStartRow + m
+  for (var mo = 0; mo < months.length; mo++) {
+    var mr = trendStartRow + mo
     trendRows.push([
-      months[m],
+      months[mo],
       '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,A' +
         mr +
         ',\'Transactions\'!$D$2:$D,"income")',
@@ -718,10 +915,10 @@ function buildDashboardTab_(ss, transactions, syncedAt, tz) {
         ',\'Transactions\'!$D$2:$D,"expense")',
       '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,A' +
         mr +
-        ',\'Transactions\'!$D$2:$D,"savings",\'Transactions\'!$E$2:$E,"<>Pre-tax retirement")',
-      '=SUMIFS(\'Transactions\'!$F$2:$F,\'Transactions\'!$C$2:$C,A' +
-        mr +
-        ',\'Transactions\'!$D$2:$D,"savings",\'Transactions\'!$E$2:$E,"Pre-tax retirement")',
+        ',\'Transactions\'!$D$2:$D,"savings"' +
+        exclusionCriteria +
+        ')',
+      buildPreTaxSumFormula_('A' + mr, meta.excludedCategories),
       '=B' + mr + '-C' + mr + '-D' + mr,
     ])
   }
@@ -747,8 +944,11 @@ function buildDashboardTab_(ss, transactions, syncedAt, tz) {
   sheet.setColumnWidth(7, 85)
   sheet.setColumnWidth(8, 28)
 
-  // 3 Native Embedded Charts (placed cleanly in column I with zero overlap)
-  // Chart 1: Monthly Buckets column chart
+  // 3 Native Embedded Charts (dynamic non-overlapping anchors in column I)
+  var chart1Row = 5
+  var chart2Row = Math.max(22, expHeaderRow)
+  var chart3Row = Math.max(39, Math.max(chart2Row + 17, savHeaderRow))
+
   var bucketsChart = sheet
     .newChart()
     .setChartType(Charts.ChartType.COLUMN)
@@ -758,35 +958,37 @@ function buildDashboardTab_(ss, transactions, syncedAt, tz) {
     .setOption('colors', ['#4F46E5'])
     .setOption('width', 500)
     .setOption('height', 300)
-    .setPosition(5, 9, 0, 0)
+    .setPosition(chart1Row, 9, 0, 0)
     .build()
   sheet.insertChart(bucketsChart)
 
-  // Chart 2: Spending Breakdown donut chart
   var spendingChart = sheet
     .newChart()
     .setChartType(Charts.ChartType.PIE)
-    .addRange(sheet.getRange('A18:B34'))
+    .addRange(
+      sheet.getRange(expHeaderRow, 1, meta.expenseCategories.length + 1, 2)
+    )
     .setNumHeaders(1)
     .setOption('title', 'Spending Breakdown')
     .setOption('pieHole', 0.55)
     .setOption('width', 500)
     .setOption('height', 300)
-    .setPosition(22, 9, 0, 0)
+    .setPosition(chart2Row, 9, 0, 0)
     .build()
   sheet.insertChart(spendingChart)
 
-  // Chart 3: Savings Breakdown donut chart
   var savingsChart = sheet
     .newChart()
     .setChartType(Charts.ChartType.PIE)
-    .addRange(sheet.getRange('A37:B45'))
+    .addRange(
+      sheet.getRange(savHeaderRow, 1, meta.savingsCategories.length + 1, 2)
+    )
     .setNumHeaders(1)
     .setOption('title', 'Savings Breakdown')
     .setOption('pieHole', 0.55)
     .setOption('width', 500)
     .setOption('height', 300)
-    .setPosition(39, 9, 0, 0)
+    .setPosition(chart3Row, 9, 0, 0)
     .build()
   sheet.insertChart(savingsChart)
 
@@ -831,7 +1033,13 @@ function handleSync_(config, body) {
     categoryLimits: Object.keys(categoryLimits).length,
   }
   appendSyncLog_(ss, syncedAt, source, appVersion, counts)
-  buildDashboardTab_(ss, transactions, syncedAt, tz)
+
+  var dashboardMeta = resolveDashboardMeta_(
+    payload,
+    transactions,
+    categoryLimits
+  )
+  buildDashboardTab_(ss, transactions, dashboardMeta, syncedAt, tz)
 
   // Remove default empty Sheet1 if created automatically on first run
   var defaultSheet = ss.getSheetByName('Sheet1')

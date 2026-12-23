@@ -114,6 +114,18 @@ export interface BackupSettings {
   lastSyncCounts?: BackupSyncCounts | null
 }
 
+export interface BackupDashboardMember {
+  name: string
+  email: string
+}
+
+export interface BackupDashboardMeta {
+  expenseCategories: string[]
+  savingsCategories: string[]
+  members: BackupDashboardMember[]
+  excludedFromLeftoverCategories?: string[]
+}
+
 export interface HearthBackupPayload {
   schemaVersion: 1
   appVersion: string
@@ -121,4 +133,5 @@ export interface HearthBackupPayload {
   transactions: Transaction[]
   recurringRules: RecurringRule[]
   categoryLimits: CategoryLimits
+  dashboardMeta?: BackupDashboardMeta
 }

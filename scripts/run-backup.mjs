@@ -221,6 +221,109 @@ function normalizeExpenseCategory(cat) {
   return trimmed || 'Other'
 }
 
+const DEFAULT_EXPENSE_CATEGORIES = [
+  'Groceries',
+  'Dining Out',
+  'Housing/Bills',
+  'Transportation',
+  'Shopping',
+  'Health',
+  'Pets',
+  'Travel',
+  'Entertainment',
+  'Government',
+  'Insurance',
+  'Education',
+  'Home Improvement',
+  'Personal Care',
+  'Services',
+  'Other',
+]
+
+const DEFAULT_SAVINGS_CATEGORIES = [
+  'Vacation',
+  'House',
+  'Cars',
+  'Personal',
+  'Guilt-free',
+  'Pre-tax retirement',
+  'After-tax retirement',
+  'Savings',
+]
+
+const DEFAULT_EXCLUDED_FROM_LEFTOVER_CATEGORIES = ['Pre-tax retirement']
+
+const DEFAULT_MEMBERS = [
+  { name: 'Andrew', email: 'awong605@gmail.com' },
+  { name: 'Diana', email: 'sokolovadi93@gmail.com' },
+  { name: 'Family', email: 'family@hearth.local' },
+]
+
+function shortNameFrom(displayName, email) {
+  const normalizedEmail = String(email || '').trim().toLowerCase()
+  if (normalizedEmail === 'family@hearth.local') return 'Family'
+  const trimmed = String(displayName || '').trim()
+  if (trimmed) return trimmed.split(/\s+/)[0]
+  return normalizedEmail.split('@')[0] || 'Member'
+}
+
+function resolveDashboardMeta(transactions, recurringRules, categoryLimits) {
+  const expSet = new Set(DEFAULT_EXPENSE_CATEGORIES)
+  for (const tx of transactions) {
+    if (tx.type === 'expense' && tx.category) expSet.add(tx.category)
+  }
+  for (const cat of Object.keys(categoryLimits)) {
+    if (cat) expSet.add(cat)
+  }
+
+  const savSet = new Set(DEFAULT_SAVINGS_CATEGORIES)
+  for (const tx of transactions) {
+    if (tx.type === 'savings' && tx.category) savSet.add(tx.category)
+  }
+
+  const membersByEmail = new Map()
+  for (const base of DEFAULT_MEMBERS) {
+    let bestTs = -Infinity
+    let bestName = ''
+    for (const tx of transactions) {
+      if (tx.loggedByEmail !== base.email) continue
+      const ts = tx.createdAt || 0
+      if (ts > bestTs && tx.loggedByName) {
+        bestTs = ts
+        bestName = shortNameFrom(tx.loggedByName, base.email)
+      }
+    }
+    for (const rule of recurringRules) {
+      if (rule.createdByEmail !== base.email) continue
+      const ts = rule.updatedAt ?? rule.createdAt ?? 0
+      if (ts > bestTs && rule.createdByName) {
+        bestTs = ts
+        bestName = shortNameFrom(rule.createdByName, base.email)
+      }
+    }
+    membersByEmail.set(base.email, {
+      name: bestName || base.name,
+      email: base.email,
+    })
+  }
+
+  for (const tx of transactions) {
+    if (tx.loggedByEmail && !membersByEmail.has(tx.loggedByEmail)) {
+      membersByEmail.set(tx.loggedByEmail, {
+        name: shortNameFrom(tx.loggedByName, tx.loggedByEmail),
+        email: tx.loggedByEmail,
+      })
+    }
+  }
+
+  return {
+    expenseCategories: Array.from(expSet),
+    savingsCategories: Array.from(savSet),
+    members: Array.from(membersByEmail.values()),
+    excludedFromLeftoverCategories: [...DEFAULT_EXCLUDED_FROM_LEFTOVER_CATEGORIES],
+  }
+}
+
 function buildPayload(txDocs, settingsDocs, appVersion, syncedAt) {
   const transactions = txDocs
     .map(({ id, data }) => {
@@ -347,6 +450,11 @@ function buildPayload(txDocs, settingsDocs, appVersion, syncedAt) {
     transactions,
     recurringRules,
     categoryLimits,
+    dashboardMeta: resolveDashboardMeta(
+      transactions,
+      recurringRules,
+      categoryLimits
+    ),
   }
 }
 

@@ -1,4 +1,6 @@
 import type {
+  BackupDashboardMember,
+  BackupDashboardMeta,
   BackupFrequency,
   BackupSettings,
   BackupSyncCounts,
@@ -12,6 +14,12 @@ import type {
   Transaction,
   TransactionType,
 } from '../types.ts'
+import {
+  ALLOWED_EMAILS,
+  FAMILY_MEMBER_EMAIL,
+  FAMILY_MEMBER_NAME,
+} from './members.ts'
+import { LEFTOVER_EXCLUDED_SAVINGS_CATEGORIES } from './overview.ts'
 import { isValidISODate } from './recurring.ts'
 import { ALL_SAVINGS_CATEGORY_IDS } from './savings.ts'
 import {
@@ -27,6 +35,12 @@ export const INCOME_SOURCE_IDS: readonly IncomeSource[] = [
   'Bonus',
   'Side Hustle',
   'Refund/Other',
+]
+
+export const DEFAULT_DASHBOARD_MEMBERS: ReadonlyArray<BackupDashboardMember> = [
+  { name: 'Andrew', email: ALLOWED_EMAILS[0] },
+  { name: 'Diana', email: ALLOWED_EMAILS[1] },
+  { name: FAMILY_MEMBER_NAME, email: FAMILY_MEMBER_EMAIL },
 ]
 
 export const BACKUP_FREQUENCY_OPTIONS: ReadonlyArray<{
@@ -293,12 +307,72 @@ function buildCanonicalCategoryLimits(
   return ordered
 }
 
+function dedupeStrings(
+  raw: ReadonlyArray<unknown> | undefined,
+  fallback: ReadonlyArray<string>
+): string[] {
+  const source = raw && raw.length > 0 ? raw : fallback
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of source) {
+    if (typeof item !== 'string') continue
+    const trimmed = item.trim()
+    if (!trimmed || seen.has(trimmed)) continue
+    seen.add(trimmed)
+    out.push(trimmed)
+  }
+  return out.length > 0 ? out : [...fallback]
+}
+
+function dedupeMembers(
+  raw: ReadonlyArray<unknown> | undefined
+): BackupDashboardMember[] {
+  const out: BackupDashboardMember[] = []
+  const seenEmails = new Set<string>()
+  if (raw) {
+    for (const item of raw) {
+      if (!isPlainObject(item)) continue
+      const email =
+        typeof item.email === 'string' ? item.email.trim().toLowerCase() : ''
+      const name = typeof item.name === 'string' ? item.name.trim() : ''
+      if (!email || !name || seenEmails.has(email)) continue
+      seenEmails.add(email)
+      out.push({ name, email })
+    }
+  }
+  if (out.length === 0) {
+    return DEFAULT_DASHBOARD_MEMBERS.map((m) => ({ ...m }))
+  }
+  return out
+}
+
+export function buildBackupDashboardMeta(
+  input?: Partial<BackupDashboardMeta> | null
+): BackupDashboardMeta {
+  return {
+    expenseCategories: dedupeStrings(
+      input?.expenseCategories,
+      EXPENSE_CATEGORY_IDS
+    ),
+    savingsCategories: dedupeStrings(
+      input?.savingsCategories,
+      ALL_SAVINGS_CATEGORY_IDS
+    ),
+    members: dedupeMembers(input?.members),
+    excludedFromLeftoverCategories: dedupeStrings(
+      input?.excludedFromLeftoverCategories,
+      Array.from(LEFTOVER_EXCLUDED_SAVINGS_CATEGORIES)
+    ),
+  }
+}
+
 export interface CreateBackupPayloadInput {
   transactions: ReadonlyArray<Transaction>
   recurringRules: ReadonlyArray<RecurringRule>
   categoryLimits: CategoryLimits
   appVersion: string
   syncedAt?: string
+  dashboardMeta?: Partial<BackupDashboardMeta>
 }
 
 export function createBackupPayload(
@@ -404,6 +478,7 @@ export function createBackupPayload(
     transactions,
     recurringRules,
     categoryLimits,
+    dashboardMeta: buildBackupDashboardMeta(input.dashboardMeta),
   }
 }
 
@@ -814,6 +889,54 @@ export function parseAndValidateBackupPayload(
     categoryLimits[normalizedKey] = roundMoney(rawValue)
   }
 
+  let dashboardMeta: Partial<BackupDashboardMeta> | undefined
+  if (candidate.dashboardMeta !== undefined && candidate.dashboardMeta !== null) {
+    if (!isPlainObject(candidate.dashboardMeta)) {
+      return {
+        ok: false,
+        error: 'Backup dashboard metadata is malformed.',
+      }
+    }
+    const rawMeta = candidate.dashboardMeta
+    const rawExp = rawMeta.expenseCategories
+    const rawSav = rawMeta.savingsCategories
+    const rawMem = rawMeta.members
+    const rawExcl = rawMeta.excludedFromLeftoverCategories
+
+    if (rawExp !== undefined && !Array.isArray(rawExp)) {
+      return {
+        ok: false,
+        error: 'Backup dashboard metadata expenseCategories must be a list.',
+      }
+    }
+    if (rawSav !== undefined && !Array.isArray(rawSav)) {
+      return {
+        ok: false,
+        error: 'Backup dashboard metadata savingsCategories must be a list.',
+      }
+    }
+    if (rawMem !== undefined && !Array.isArray(rawMem)) {
+      return {
+        ok: false,
+        error: 'Backup dashboard metadata members must be a list.',
+      }
+    }
+    if (rawExcl !== undefined && !Array.isArray(rawExcl)) {
+      return {
+        ok: false,
+        error:
+          'Backup dashboard metadata excludedFromLeftoverCategories must be a list.',
+      }
+    }
+
+    dashboardMeta = buildBackupDashboardMeta({
+      expenseCategories: rawExp as string[] | undefined,
+      savingsCategories: rawSav as string[] | undefined,
+      members: rawMem as BackupDashboardMember[] | undefined,
+      excludedFromLeftoverCategories: rawExcl as string[] | undefined,
+    })
+  }
+
   return {
     ok: true,
     payload: createBackupPayload({
@@ -822,6 +945,7 @@ export function parseAndValidateBackupPayload(
       categoryLimits,
       appVersion,
       syncedAt: candidate.syncedAt.trim(),
+      dashboardMeta,
     }),
   }
 }

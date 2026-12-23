@@ -482,6 +482,14 @@ def main() -> None:
             assert sync_call["body"]["secret"] == MOCK_SECRET
             assert len(sync_call["body"]["payload"]["transactions"]) == 4
             assert len(sync_call["body"]["payload"]["recurringRules"]) == 1
+            meta = sync_call["body"]["payload"].get("dashboardMeta")
+            assert isinstance(meta, dict), f"Missing dashboardMeta: {meta}"
+            assert "Groceries" in meta.get("expenseCategories", [])
+            assert "Vacation" in meta.get("savingsCategories", [])
+            member_emails = [m.get("email") for m in meta.get("members", [])]
+            assert M1_EMAIL in member_emails
+            assert M2_EMAIL in member_emails
+            assert "family@hearth.local" in member_emails
             print("PASS: Manual Sync to Sheets uses text/plain POST and updates status + link")
 
             # 5. Unauthorized/error response displays graceful inline error and keeps app state intact

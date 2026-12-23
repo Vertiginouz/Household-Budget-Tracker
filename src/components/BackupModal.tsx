@@ -23,6 +23,7 @@ import type {
 } from '../types'
 import {
   BACKUP_FREQUENCY_OPTIONS,
+  buildBackupDashboardMeta,
   createBackupPayload,
   formatBackupSyncTime,
   parseAndValidateBackupPayload,
@@ -32,11 +33,17 @@ import {
   type RestoreBucketCounts,
   type RestoreMode,
 } from '../utils/backup'
+import {
+  FAMILY_MEMBER_EMAIL,
+  FAMILY_MEMBER_NAME,
+  type HouseholdMember,
+} from '../utils/members'
 
 interface BackupModalProps {
   transactions: Transaction[]
   recurringRules: RecurringRule[]
   categoryLimits: CategoryLimits
+  members: HouseholdMember[]
   backupSettings: BackupSettings
   appVersion: string
   onSaveSettings: (patch: Partial<BackupSettings>) => Promise<void>
@@ -116,6 +123,7 @@ export function BackupModal({
   transactions,
   recurringRules,
   categoryLimits,
+  members,
   backupSettings,
   appVersion,
   onSaveSettings,
@@ -235,12 +243,19 @@ export function BackupModal({
 
     setIsSyncing(true)
     const syncedAt = new Date().toISOString()
+    const dashboardMeta = buildBackupDashboardMeta({
+      members: [
+        ...members.map((m) => ({ name: m.shortName, email: m.email })),
+        { name: FAMILY_MEMBER_NAME, email: FAMILY_MEMBER_EMAIL },
+      ],
+    })
     const payload = createBackupPayload({
       transactions,
       recurringRules,
       categoryLimits,
       appVersion,
       syncedAt,
+      dashboardMeta,
     })
 
     try {
